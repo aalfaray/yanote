@@ -1,5 +1,9 @@
 # Cambios de yanote
 
+## v2.1.1
+
+- Antigravity: ya puedes iniciar sesión con una segunda cuenta desde el mismo chat (antes avisaba de otro chat abierto y no dejaba continuar).
+
 ## v2.1.0
 
 - Varias ventanas a la vez, una por proyecto: cada una guarda sus pestañas, borradores y carpeta de trabajo. Nueva opción «Nueva ventana» en el botón +.
