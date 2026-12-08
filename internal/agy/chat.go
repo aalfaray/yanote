@@ -17,6 +17,16 @@ import (
 
 const protocolVersion = 1
 
+// FullAccessMode is yanote's own "Acceso total" for Antigravity: its closest mode (auto) plus every
+// remaining permission request approved at once, like `agy acp --dangerously-skip-permissions`
+// but switchable during the chat.
+const FullAccessMode = "full-access"
+
+// fullAccessBase is the Antigravity mode used underneath full access.
+const fullAccessBase = "auto"
+
+var fullAccessOption = ModeOption{ID: FullAccessMode, Name: "Acceso total", Description: "Aprueba todo sin preguntar, también las acciones irreversibles."}
+
 // Event is what agy:event sends.
 type Event map[string]any
 
@@ -36,6 +46,10 @@ type session struct {
 	cfg        *Config
 	translator *Translator
 	send       func(Event)
+	// fullAccess: every permission request is approved without asking
+	fullAccess bool
+	// accountID: the Antigravity account this chat signed in with
+	accountID string
 }
 
 // Service runs one `agy acp` process per chat tab.
@@ -57,6 +71,7 @@ type StartOptions struct {
 	PermissionMode string `json:"permissionMode"`
 	Model          string `json:"model"`
 	Effort         string `json:"effort"`
+	AccountID      string `json:"accountId"`
 }
 
 // Result is the generic answer.
@@ -66,6 +81,8 @@ type Result struct {
 	Error      string `json:"error,omitempty"`
 	Executable string `json:"executable,omitempty"`
 	Source     string `json:"source,omitempty"`
+	// Cwd is the folder the agent works in (the chat shows it and opens it in Explorer)
+	Cwd string `json:"cwd,omitempty"`
 }
 
 func (s *Service) get(id string) *session {
@@ -110,7 +127,7 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 	if exe == "" {
 		return Result{Error: "No encontré Antigravity CLI (agy). Instálalo desde https://antigravity.google y vuelve a abrir el chat."}
 	}
-	ss := &session{pending: map[string]*permission{}}
+	ss := &session{pending: map[string]*permission{}, accountID: o.AccountID}
 	s.mu.Lock()
 	s.sessions[o.ID] = ss
 	s.mu.Unlock()
@@ -122,8 +139,23 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 		}
 	}
 	ss.translator = NewTranslator(
-		func(m map[string]any) { ss.send(Event{"type": "message", "message": m}) },
-		func(e map[string]any) { ss.send(Event(e)) },
+		func(m map[string]any) {
+			// In full access the chat shows that mode, whatever Antigravity runs underneath
+			if m["type"] == "system" && m["subtype"] == "init" && m["permissionMode"] != nil {
+				ss.mu.Lock()
+				if ss.fullAccess {
+					m["permissionMode"] = FullAccessMode
+				}
+				ss.mu.Unlock()
+			}
+			ss.send(Event{"type": "message", "message": m})
+		},
+		func(e map[string]any) {
+			if modes, ok := e["modes"].([]ModeOption); ok && len(modes) > 0 {
+				e["modes"] = append([]ModeOption{fullAccessOption}, modes...)
+			}
+			ss.send(Event(e))
+		},
 	)
 	workDir := envpath.ResolveCwd(o.Cwd, fallbackCwd)
 	rpc, err := StartRPC(exe, []string{"acp"}, env, workDir, RPCHandlers{
@@ -276,7 +308,16 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 	if o.Effort != "" && o.Effort != cfg.Effort {
 		_ = s.setConfig(ss, "thought_level", o.Effort)
 	}
-	if o.PermissionMode != "" && o.PermissionMode != cfg.Mode {
+	if o.PermissionMode == FullAccessMode {
+		ss.mu.Lock()
+		ss.fullAccess = true
+		ss.mu.Unlock()
+		if cfg.Mode != fullAccessBase {
+			_ = s.setConfig(ss, "mode", fullAccessBase)
+		}
+		// show the chosen mode in the picker
+		ss.translator.EmitMessage(map[string]any{"type": "system", "subtype": "init", "permissionMode": FullAccessMode})
+	} else if o.PermissionMode != "" && o.PermissionMode != cfg.Mode {
 		for _, m := range cfg.Modes {
 			if m.ID == o.PermissionMode {
 				_ = s.setConfig(ss, "mode", o.PermissionMode)
@@ -287,7 +328,7 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 	if !isCurrent() {
 		return fail(errors.New("Inicio del chat cancelado"))
 	}
-	return Result{Success: true, Executable: exe, Source: "user"}
+	return Result{Success: true, Executable: exe, Source: "user", Cwd: workDir}
 }
 
 func (s *Service) askPermission(ss *session, params json.RawMessage) any {
@@ -298,6 +339,14 @@ func (s *Service) askPermission(ss *session, params json.RawMessage) any {
 	_ = json.Unmarshal(params, &p)
 	if p.ToolCall == nil {
 		p.ToolCall = map[string]any{}
+	}
+	ss.mu.Lock()
+	full := ss.fullAccess
+	ss.mu.Unlock()
+	if full {
+		if answer := pickOption(p.Options, "allow_always", "allow_once"); answer != nil {
+			return answer
+		}
 	}
 	s.mu.Lock()
 	s.next++
@@ -537,7 +586,56 @@ func (s *Service) Interrupt(id string) Result {
 
 // SetPermissionMode changes the mode.
 func (s *Service) SetPermissionMode(id, mode string) Result {
-	return s.control(id, func(ss *session) error { return s.setConfig(ss, "mode", mode) })
+	return s.control(id, func(ss *session) error {
+		full := mode == FullAccessMode
+		target := mode
+		if full {
+			target = fullAccessBase
+		}
+		ss.mu.Lock()
+		ss.fullAccess = full
+		ss.mu.Unlock()
+		if err := s.setConfig(ss, "mode", target); err != nil {
+			return err
+		}
+		if full {
+			// requests already waiting are approved too
+			ss.approvePending()
+			ss.translator.EmitMessage(map[string]any{"type": "system", "subtype": "init", "permissionMode": FullAccessMode})
+		}
+		return nil
+	})
+}
+
+// pickOption answers a permission request with the first option of those kinds (nil if none).
+func pickOption(options []map[string]any, kinds ...string) any {
+	for _, k := range kinds {
+		for _, o := range options {
+			if o["kind"] == k {
+				return map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": o["optionId"]}}
+			}
+		}
+	}
+	return nil
+}
+
+// approvePending approves every request waiting for an answer.
+func (ss *session) approvePending() {
+	ss.mu.Lock()
+	pending := ss.pending
+	ss.pending = map[string]*permission{}
+	ss.mu.Unlock()
+	for id, p := range pending {
+		answer := pickOption(p.options, "allow_always", "allow_once")
+		if answer == nil {
+			answer = cancelled()
+		}
+		select {
+		case p.ch <- answer:
+		default:
+		}
+		ss.send(Event{"type": "permission_cancelled", "requestId": id})
+	}
 }
 
 // SetModel changes the model ("" keeps it).
@@ -598,6 +696,19 @@ func (s *Service) StopAll() {
 	for _, id := range ids {
 		s.Stop(id)
 	}
+}
+
+// RunningAccounts are the accounts of the live chats other than exceptID.
+func (s *Service) RunningAccounts(exceptID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []string{}
+	for id, ss := range s.sessions {
+		if id != exceptID {
+			out = append(out, ss.accountID)
+		}
+	}
+	return out
 }
 
 // ModelOf is the model a chat uses ("" when unknown).

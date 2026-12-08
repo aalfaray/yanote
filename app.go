@@ -24,6 +24,7 @@ import (
 	"yanote/internal/export"
 	"yanote/internal/files"
 	"yanote/internal/filetree"
+	"yanote/internal/instance"
 	"yanote/internal/ipc"
 	"yanote/internal/language"
 	"yanote/internal/logsvc"
@@ -49,8 +50,14 @@ type App struct {
 	production bool
 	portable   bool
 
-	cfgMu sync.Mutex
-	cfg   config.Config
+	// slot: this window's number among the open yanote windows (0 = the first one); windows
+	// above 0 keep their tabs in sessionFile instead of app-config.json
+	slot        int
+	sessionFile string
+
+	cfgMu   sync.Mutex
+	cfg     config.Config
+	session config.Config
 
 	lang     *language.Service
 	terms    *terminal.Service
@@ -58,14 +65,18 @@ type App struct {
 	watcher  *filetree.Watcher
 	chats    *claude.ChatService
 	accounts *claude.Accounts
-	accUsage *claude.AccountUsage
-	codex    *codex.Service
-	agy      *agy.Service
-	agyUsage *agy.UsageService
-	exporter *export.Service
-	mobile   *mobile.Service
-	updates  *update.Service
-	updOnce  sync.Once
+	// codexAccounts: several Codex sign-ins, one CODEX_HOME each
+	codexAccounts *codex.Accounts
+	// agyAccounts: several Google sign-ins for Antigravity, swapped in Credential Manager
+	agyAccounts *agy.Accounts
+	accUsage    *claude.AccountUsage
+	codex       *codex.Service
+	agy         *agy.Service
+	agyUsage    *agy.UsageService
+	exporter    *export.Service
+	mobile      *mobile.Service
+	updates     *update.Service
+	updOnce     sync.Once
 
 	openMu        sync.Mutex
 	pendingTarget *opentarget.Target
@@ -79,7 +90,7 @@ type App struct {
 }
 
 // NewApp builds every service (before the window exists).
-func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, iconPNG []byte, production, portable bool) *App {
+func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, iconPNG []byte, production, portable bool, slot int) *App {
 	exe, _ := os.Executable()
 	a := &App{
 		router: ipc.NewRouter(), logService: logService, dataDir: dataDir, exePath: exe,
@@ -87,6 +98,7 @@ func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, icon
 		terms: terminal.New(), speech: &speech.Service{}, watcher: filetree.NewWatcher(),
 		chats: claude.NewChatService(), codex: codex.New(), agy: agy.New(), agyUsage: &agy.UsageService{},
 		mobilePending: map[int]chan map[string]any{},
+		slot:          slot, sessionFile: instance.SessionFile(dataDir, slot),
 	}
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		mainLog.Error("data folder could not be created", err, logsvc.Ctx{"dataDir": dataDir})
@@ -98,17 +110,18 @@ func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, icon
 		a.iconPath = ""
 	}
 	a.cfg = config.Load(a.configFile, filepath.Join(dataDir, "notes"))
+	if a.sessionFile != "" {
+		a.session = config.LoadSession(a.sessionFile, a.cfg)
+		a.cfg = withSession(a.cfg, a.session)
+	}
 	a.lang = &language.Service{
 		GetPreference:      func() string { return config.String(a.config(), "language") },
 		GetSystemLanguages: winapi.PreferredLanguages,
 	}
-	a.accounts = &claude.Accounts{
-		GetConfig:  a.config,
-		SaveConfig: func(p map[string]any) { a.updateConfig(p) },
-		Root:       filepath.Join(dataDir, "claude-accounts"),
-		Env:        envpath.Current,
-		GetExe:     claude.ExecutableNow,
-	}
+	save := func(p map[string]any) { a.updateConfig(p) }
+	a.accounts = claude.NewAccounts(a.config, save, filepath.Join(dataDir, "claude-accounts"), envpath.Current, claude.ExecutableNow)
+	a.codexAccounts = codex.NewAccounts(a.config, save, filepath.Join(dataDir, "codex-accounts"), envpath.Current)
+	a.agyAccounts = agy.NewAccounts(a.config, save, filepath.Join(dataDir, "agy-accounts"))
 	a.accUsage = claude.NewAccountUsage(a.accounts)
 	a.exporter = &export.Service{
 		Translate:  func(s string) string { return a.lang.T(s) },
@@ -120,7 +133,7 @@ func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, icon
 	a.mobile.GetNotesRoot = a.notesPath
 	a.mobile.RequestAction = a.requestMobileAction
 	a.pendingTarget = opentarget.Parse(os.Args, 1, "")
-	if a.pendingTarget != nil && winapi.FocusTabFromArg(os.Args[1:]) != "" {
+	if _, _, ok := winapi.FocusTabFromArg(os.Args[1:]); ok {
 		a.pendingTarget = nil
 	}
 	a.register()
@@ -135,9 +148,38 @@ func (a *App) config() map[string]any {
 
 func (a *App) notesPath() string { return config.String(a.config(), "notesPath") }
 
+// withSession lays a window's own session over the shared config.
+func withSession(shared, session config.Config) config.Config {
+	out := config.Config{}
+	for k, v := range shared {
+		out[k] = v
+	}
+	for k, v := range session {
+		out[k] = v
+	}
+	return out
+}
+
+// updateConfig saves a change. Shared settings are merged into what is on disk right now, so
+// another yanote window's changes are kept; a window above 0 keeps its session apart.
 func (a *App) updateConfig(partial map[string]any) map[string]any {
 	a.cfgMu.Lock()
-	a.cfg = config.Save(a.configFile, a.cfg, partial)
+	shared, own := map[string]any{}, map[string]any{}
+	for k, v := range partial {
+		if a.sessionFile != "" && config.IsSessionKey(k) {
+			own[k] = v
+		} else {
+			shared[k] = v
+		}
+	}
+	saved := config.Save(a.configFile, config.ReadRaw(a.configFile, a.cfg), shared)
+	if a.sessionFile != "" {
+		if len(own) > 0 {
+			a.session = config.SaveSession(a.sessionFile, a.session, own)
+		}
+		saved = withSession(saved, a.session)
+	}
+	a.cfg = saved
 	cfg := a.cfg
 	a.cfgMu.Unlock()
 	if a.ctx != nil {
@@ -179,7 +221,8 @@ func (a *App) startup(ctx context.Context) {
 			winapi.SetOpacity(op)
 		}()
 	}
-	if a.config()["mobileRemoteEnabled"] == true {
+	// The phone connects to one window: the first one (the others would find its port taken)
+	if a.slot == 0 && a.config()["mobileRemoteEnabled"] == true {
 		go a.mobile.Start(mobile.DefaultPort)
 	}
 }
@@ -234,12 +277,11 @@ func (a *App) setupUpdates() {
 	}()
 }
 
-// onSecondInstance: launching yanote again ("Abrir con yanote", a notification click) hands
-// the folder/file/tab to this window.
-func (a *App) onSecondInstance(args []string, cwd string) {
+// focusTab brings this window to the front and shows a tab (a notification was clicked).
+func (a *App) focusTab(tabID string) {
 	defer func() {
 		if r := recover(); r != nil {
-			mainLog.Panic("second instance", r, nil)
+			mainLog.Panic("focus tab", r, nil)
 		}
 	}()
 	if a.ctx == nil {
@@ -248,14 +290,17 @@ func (a *App) onSecondInstance(args []string, cwd string) {
 	runtime.WindowUnminimise(a.ctx)
 	runtime.WindowShow(a.ctx)
 	winapi.BringToFront()
-	if tab := winapi.FocusTabFromArg(args); tab != "" {
-		a.emit("app:focusTab", tab)
-		return
+	a.emit("app:focusTab", tabID)
+}
+
+// newWindow opens another yanote window (another project), optionally on a folder.
+func (a *App) newWindow(folder string) error {
+	args := []string{}
+	if folder != "" {
+		args = append(args, folder)
 	}
-	full := append([]string{"yanote"}, args...)
-	if t := a.applyOpenTarget(opentarget.Parse(full, 1, cwd)); t != nil {
-		a.emit("app:openTarget", t)
-	}
+	cmd := exec.Command(a.exePath, args...)
+	return cmd.Start()
 }
 
 // applyOpenTarget: a folder becomes the working folder (new notes, terminals and chats start there).

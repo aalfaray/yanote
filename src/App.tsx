@@ -86,6 +86,11 @@ export const App: React.FC = () => {
   const notifyClaudeRef = useRef(true);
   // Claude account new chats start with (Settings > accounts / the chat's account menu)
   const activeAccountRef = useRef('default');
+  // Codex / Antigravity accounts new chats of that agent use (each agent has its own accounts)
+  const activeCodexAccountRef = useRef('default');
+  const activeAgyAccountRef = useRef('default');
+  const activeAccountFor = (provider: ChatProvider) =>
+    provider === 'codex' ? activeCodexAccountRef : provider === 'antigravity' ? activeAgyAccountRef : activeAccountRef;
 
   // App & Window State
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -167,6 +172,8 @@ export const App: React.FC = () => {
           }
           notifyClaudeRef.current = config.notifyClaude !== false;
           if (typeof config.activeClaudeAccount === 'string') activeAccountRef.current = config.activeClaudeAccount;
+          if (typeof config.activeCodexAccount === 'string') activeCodexAccountRef.current = config.activeCodexAccount;
+          if (typeof config.activeAgyAccount === 'string') activeAgyAccountRef.current = config.activeAgyAccount;
           if (!appearanceChanged.current.opacity && typeof config.opacity === 'number') setWindowOpacity(config.opacity);
           if (!explorerChanged.current) {
             setIsExplorerOpen(config.explorerOpen === true);
@@ -339,10 +346,12 @@ export const App: React.FC = () => {
           isDirty: false,
           kind: 'claude',
           cwd,
-          ...(provider !== 'claude'
-            ? { provider }
-            : // From a chat: same account; otherwise the account picked last
-              { accountId: current?.kind === 'claude' && current.accountId ? current.accountId : activeAccountRef.current }),
+          ...(provider !== 'claude' ? { provider } : {}),
+          // From a chat of the same agent: same account; otherwise the account picked last
+          accountId:
+            current?.kind === 'claude' && (current.provider ?? 'claude') === provider && current.accountId
+              ? current.accountId
+              : activeAccountFor(provider).current,
           ...(initialDraft ? { initialDraft } : {}),
         },
       ];
@@ -358,16 +367,30 @@ export const App: React.FC = () => {
     handleNewTerminal('powershell', { title, initialCommand: command });
   };
 
-  const handleCodexLogin = async (cwd?: string) => {
+  /** Codex's official `codex login` for that account (its own CODEX_HOME), in a terminal tab */
+  const handleCodexLogin = async (account: { id: string; name: string }, cwd?: string) => {
     try {
-      const command = await window.yanoteAPI?.codexLoginCommand?.();
-      if (command) handleNewTerminal('powershell', { title: t("Iniciar sesión en Codex"), initialCommand: command, cwd });
-    } catch (err) { logError('App.codexLogin', err); }
+      const command = (await window.yanoteAPI?.codexAccounts?.loginCommand(account.id)) || (await window.yanoteAPI?.codexLoginCommand?.());
+      const title = account.id === 'default' ? t("Iniciar sesión en Codex") : t("Iniciar sesión en Codex: {0}", [account.name]);
+      if (command) handleNewTerminal('powershell', { title, initialCommand: command, cwd });
+    } catch (err) { logError('App.codexLogin', err, { accountId: account.id }); }
+  };
+
+  /** Antigravity's own Google sign-in for that account (yanote first puts that account in place) */
+  const handleAgyLogin = async (account: { id: string; name: string }, cwd?: string) => {
+    try {
+      const command = await window.yanoteAPI?.agyAccounts?.loginCommand(account.id);
+      const title = account.id === 'default' ? t("Iniciar sesión en Antigravity") : t("Iniciar sesión en Antigravity: {0}", [account.name]);
+      if (command) handleNewTerminal('powershell', { title, initialCommand: command, cwd });
+    } catch (err) {
+      logError('App.agyLogin', err, { accountId: account.id });
+      setNotification({ type: 'error', text: err instanceof Error ? err.message : String(err) });
+    }
   };
 
   // A chat moved to another account: remember it on the tab and for the next chats
   const handleChatAccountChange = (tabId: string, accountId: string) => {
-    activeAccountRef.current = accountId;
+    activeAccountFor(tabsRef.current.find((t) => t.id === tabId)?.provider ?? 'claude').current = accountId;
     setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, accountId } : t)));
   };
 
@@ -812,6 +835,13 @@ export const App: React.FC = () => {
   const handleChatTopic = useCallback((tabId: string, title: string) => {
     setTabs((prev) => prev.map((t) => (t.id === tabId && !t.customTitle && t.title !== title ? { ...t, title } : t)));
   }, []);
+  // Another yanote window, for another project (its own tabs and working folder)
+  const handleNewWindow = () => {
+    window.yanoteAPI?.newWindow?.().catch((err) => {
+      logError('App.handleNewWindow', err);
+      setNotification({ type: 'error', text: t("No se pudo abrir otra ventana") });
+    });
+  };
   const handleChatSessionId = useCallback((tabId: string, sessionId: string) => {
     setTabs((prev) => prev.map((t) => (t.id === tabId && t.sessionId !== sessionId ? { ...t, sessionId } : t)));
   }, []);
@@ -972,6 +1002,7 @@ export const App: React.FC = () => {
         }}
         onNewClaude={(provider) => handleNewClaude(explorerTargetFolder(), undefined, provider)}
         onOpenFile={handleOpenFile}
+        onNewWindow={window.yanoteAPI?.newWindow ? handleNewWindow : undefined}
         onRenameTab={handleRenameTab}
         onTogglePinTab={handleTogglePinTab}
         onCloseOthers={handleCloseOthers}
@@ -1040,8 +1071,7 @@ export const App: React.FC = () => {
               cwd={t.cwd}
               isActive={t.id === activeTab?.id}
               provider={t.provider ?? 'claude'}
-              onLogin={(a) => void handleClaudeLogin(a)}
-              onProviderLogin={() => void handleCodexLogin(t.cwd)}
+              onLogin={(a) => void (t.provider === 'codex' ? handleCodexLogin(a, t.cwd) : t.provider === 'antigravity' ? handleAgyLogin(a, t.cwd) : handleClaudeLogin(a))}
               accountId={t.accountId}
               initialDraft={t.initialDraft}
               pins={t.chatPins}

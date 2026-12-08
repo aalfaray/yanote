@@ -48,18 +48,52 @@ describe('Codex chat integration', () => {
     expect(screen.queryByLabelText(/Cuenta de Claude/)).not.toBeInTheDocument();
   });
 
-  it('loads the saved Codex transcript and opens Codex login without touching Claude accounts', async () => {
+  it('loads the saved Codex transcript and signs in the chat Codex account, never the Claude one', async () => {
     api.codexHistory = vi.fn().mockResolvedValue([{ type: 'assistant', message: { id: 'old', content: [{ type: 'text', text: 'Respuesta anterior' }] } }]);
-    const onProviderLogin = vi.fn();
+    api.claudeAccounts = { list: vi.fn(), setActive: vi.fn(), copySession: vi.fn() };
     const onLogin = vi.fn();
-    render(<ClaudeChatView tabId="c" provider="codex" resumeSessionId="saved-id" isActive onProviderLogin={onProviderLogin} onLogin={onLogin} />);
+    render(<ClaudeChatView tabId="c" provider="codex" resumeSessionId="saved-id" accountId="acc-2" isActive onLogin={onLogin} />);
     expect(await screen.findByText('Respuesta anterior')).toBeInTheDocument();
-    expect(api.codexHistory).toHaveBeenCalledWith('saved-id');
+    // The transcript is read from that account's CODEX_HOME
+    expect(api.codexHistory).toHaveBeenCalledWith('saved-id', 'acc-2');
     fireEvent.click(screen.getByLabelText('Iniciar sesión en Codex'));
-    expect(onProviderLogin).toHaveBeenCalledTimes(1);
-    expect(onLogin).not.toHaveBeenCalled();
+    expect(onLogin).toHaveBeenCalledWith(expect.objectContaining({ id: 'acc-2' }));
+    expect(api.claudeAccounts.list).not.toHaveBeenCalled();
     act(() => emit({ id: 'c', type: 'message', message: { type: 'assistant', error: 'authentication_failed', message: { content: [] } } }));
     expect(screen.getByRole('alert')).toHaveTextContent('Iniciar sesión en Codex');
     expect(screen.getByRole('alert')).not.toHaveTextContent('Anthropic');
+  });
+
+  it('shows the working folder the backend started in and opens it in Explorer when clicked', async () => {
+    api.codexStart = vi.fn().mockResolvedValue({ success: true, cwd: String.raw`C:\proyectos\pentesting` });
+    api.openPath = vi.fn().mockResolvedValue('');
+    render(<ClaudeChatView tabId="p" provider="codex" isActive />);
+    const path = await screen.findByRole('button', { name: String.raw`Abrir C:\proyectos\pentesting en el Explorador` });
+    fireEvent.click(path);
+    expect(api.openPath).toHaveBeenCalledWith(String.raw`C:\proyectos\pentesting`);
+  });
+
+  it('switches a Codex chat to another Codex account, carrying the conversation over', async () => {
+    const accounts = [
+      { id: 'default', name: 'Principal', configDir: null, isDefault: true },
+      { id: 'acc-2', name: 'Trabajo', configDir: 'C:\data\codex-accounts\acc-2', isDefault: false },
+    ];
+    api.codexAccounts = {
+      list: vi.fn().mockResolvedValue({ accounts, activeId: 'default' }),
+      status: vi.fn().mockResolvedValue({ success: true, loggedIn: true, method: 'chatgpt' }),
+      copySession: vi.fn().mockResolvedValue({ success: true, copied: true }),
+      setActive: vi.fn().mockResolvedValue(true),
+      add: vi.fn(), rename: vi.fn(), remove: vi.fn(), logout: vi.fn(), loginCommand: vi.fn(),
+    };
+    const onAccountChange = vi.fn();
+    render(<ClaudeChatView tabId="k" provider="codex" isActive resumeSessionId="0199aaaa-bbbb-cccc-dddd-eeeeeeeeeeee" onAccountChange={onAccountChange} />);
+    await waitFor(() => expect(api.codexStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'k', accountId: 'default' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cuenta de Codex: Principal' }));
+    expect(await screen.findByRole('dialog', { name: 'Cuentas de Codex' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByTitle('Continuar este chat con Trabajo'));
+    await waitFor(() => expect(api.codexAccounts.copySession).toHaveBeenCalledWith('0199aaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'default', 'acc-2'));
+    expect(api.codexAccounts.setActive).toHaveBeenCalledWith('acc-2');
+    expect(onAccountChange).toHaveBeenCalledWith('acc-2');
+    await waitFor(() => expect(api.codexStart).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'acc-2' })));
   });
 });

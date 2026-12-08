@@ -270,7 +270,8 @@ func SanitizeIdeas(v any) []any {
 func Defaults(notesPath string) Config {
 	return Config{
 		"notesPath": notesPath, "language": "auto", "notifyClaude": true, "mobileRemoteEnabled": false,
-		"ideas": []any{}, "claudeAccounts": []any{}, "activeClaudeAccount": "default", "darkMode": false,
+		"ideas": []any{}, "claudeAccounts": []any{}, "activeClaudeAccount": "default",
+		"codexAccounts": []any{}, "activeCodexAccount": "default", "darkMode": false,
 		"opacity": MaxOpacity, "openTabs": []any{}, "activeTabPath": nil, "activeTabIndex": nil,
 		"recentFiles": []any{}, "explorerOpen": false, "explorerWidth": defaultExplorerW, "explorerFolder": nil,
 	}
@@ -333,6 +334,29 @@ func Load(file, defaultNotesPath string) Config {
 		c["claudeAccounts"] = a
 	} else {
 		c["claudeAccounts"] = []any{}
+	}
+	if a, ok := p["agyAccounts"].([]any); ok {
+		c["agyAccounts"] = a
+	} else {
+		c["agyAccounts"] = []any{}
+	}
+	for _, k := range []string{"activeAgyAccount", "agyCredentialOwner"} {
+		if s, ok := p[k].(string); ok {
+			c[k] = s
+		}
+	}
+	if m, ok := p["agyAccountEmails"].(map[string]any); ok {
+		c["agyAccountEmails"] = m
+	}
+	if a, ok := p["codexAccounts"].([]any); ok {
+		c["codexAccounts"] = a
+	} else {
+		c["codexAccounts"] = []any{}
+	}
+	if s, ok := p["activeCodexAccount"].(string); ok {
+		c["activeCodexAccount"] = s
+	} else {
+		c["activeCodexAccount"] = "default"
 	}
 	if s, ok := p["activeClaudeAccount"].(string); ok {
 		c["activeClaudeAccount"] = s
@@ -458,4 +482,96 @@ func MigrateLegacy(dataDir string, legacyDirs []string) string {
 func String(c Config, key string) string {
 	s, _ := c[key].(string)
 	return s
+}
+
+// SessionKeys are what each window keeps for itself (several windows, one per project): its tabs
+// and drafts, the active tab, the explorer's folder and the working folder. The rest is shared.
+var SessionKeys = []string{"openTabs", "activeTabPath", "activeTabIndex", "explorerFolder", "notesPath"}
+
+// IsSessionKey reports whether a config key belongs to the window's session.
+func IsSessionKey(k string) bool {
+	for _, s := range SessionKeys {
+		if s == k {
+			return true
+		}
+	}
+	return false
+}
+
+// ReadRaw reads the config file as it is on disk (another window may have changed it), or
+// returns fallback when it can't be read.
+func ReadRaw(file string, fallback Config) Config {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return fallback
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+		log.Warn("config unreadable on disk, keeping memory copy", err, logsvc.Ctx{"configFilePath": file})
+		return fallback
+	}
+	return m
+}
+
+// LoadSession reads a window's own session file; a window seen for the first time starts with
+// no tabs (the page opens an empty note) in the shared working folder.
+func LoadSession(file string, shared Config) Config {
+	s := Config{"openTabs": []any{}, "activeTabPath": nil, "activeTabIndex": nil, "explorerFolder": nil, "notesPath": shared["notesPath"]}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		if !logsvc.IsNotFound(err) {
+			log.Warn("window session unreadable", err, logsvc.Ctx{"file": file})
+		}
+		return s
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+		log.Warn("window session unreadable", err, logsvc.Ctx{"file": file})
+		return s
+	}
+	s["openTabs"] = SanitizeOpenTabs(m["openTabs"])
+	if v, ok := m["activeTabPath"].(string); ok {
+		s["activeTabPath"] = v
+	}
+	if n, ok := m["activeTabIndex"].(float64); ok && n >= 0 && n == math.Trunc(n) {
+		s["activeTabIndex"] = n
+	}
+	if v, ok := m["explorerFolder"].(string); ok && strings.TrimSpace(v) != "" {
+		s["explorerFolder"] = v
+	}
+	if v, ok := m["notesPath"].(string); ok && v != "" {
+		s["notesPath"] = v
+	}
+	return s
+}
+
+// SaveSession merges partial session keys into the window's session file and returns it.
+func SaveSession(file string, current, partial Config) Config {
+	merged := Config{}
+	for _, k := range SessionKeys {
+		if v, ok := current[k]; ok {
+			merged[k] = v
+		}
+	}
+	for k, v := range partial {
+		if IsSessionKey(k) {
+			merged[k] = v
+		}
+	}
+	merged["openTabs"] = SanitizeOpenTabs(merged["openTabs"])
+	b, err := json.MarshalIndent(merged, "", "  ")
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(file), 0o755)
+	}
+	if err == nil {
+		tmp := file + ".tmp"
+		if err = os.WriteFile(tmp, b, 0o644); err == nil {
+			err = os.Rename(tmp, file)
+		}
+	}
+	if err != nil {
+		log.Error("saving window session failed", err, logsvc.Ctx{"file": file})
+		return current
+	}
+	return merged
 }

@@ -1,6 +1,6 @@
 import { t, useLanguage } from '../lib/i18n';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Plus, X, FileText, Check, ChevronLeft, ChevronRight, ChevronDown, Pin, SquareTerminal, Terminal, FolderOpen } from 'lucide-react';
+import { Plus, X, FileText, Check, ChevronLeft, ChevronRight, ChevronDown, Pin, SquareTerminal, Terminal, FolderOpen, AppWindow } from 'lucide-react';
 import { AgentLogo } from './ui/AgentLogo';
 import type { ChatProvider, TabItem, TerminalShell } from '../types/desktop';
 import { TabContextMenu } from './ui/TabContextMenu';
@@ -19,6 +19,8 @@ interface TabBarProps {
   /** Browse the disk and open an existing .md file */
 
   onOpenFile?: () => void;
+  /** Opens another yanote window (another project, with its own tabs) */
+  onNewWindow?: () => void;
   onRenameTab: (id: string, newTitle: string) => void;
   onTogglePinTab?: (id: string) => void;
   onCloseOthers?: (id: string) => void;
@@ -42,6 +44,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onNewTerminal,
   onNewClaude,
   onOpenFile,
+  onNewWindow,
   onRenameTab,
   onTogglePinTab,
   onCloseOthers,
@@ -381,6 +384,9 @@ export const TabBar: React.FC<TabBarProps> = ({
                 : []),
               { key: 'ps', label: 'PowerShell', hint: 'PS', icon: <Terminal size={14} strokeWidth={1.75} />, action: () => onNewTerminal?.('powershell') },
               { key: 'cmd', label: t("Terminal (CMD)"), hint: 'cmd', icon: <SquareTerminal size={14} strokeWidth={1.75} />, action: () => onNewTerminal?.('cmd') },
+              ...(onNewWindow
+                ? [{ key: 'window', label: t("Nueva ventana"), hint: t("otro proyecto"), icon: <AppWindow size={14} strokeWidth={1.75} />, action: () => onNewWindow() }]
+                : []),
             ].map((item) => (
               <button
                 key={item.key}

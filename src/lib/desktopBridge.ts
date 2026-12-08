@@ -178,6 +178,7 @@ function createApi(): DesktopAPI {
 
     // Version & updates
     getAppVersion: () => invoke('app:getVersion'),
+    newWindow: (folder) => invoke('app:newWindow', folder),
     getUpdateMode: () => invoke('update:getMode'),
     checkForUpdates: () => invoke('update:check'),
     acceptUpdate: () => invoke('update:accept'),
@@ -219,7 +220,18 @@ function createApi(): DesktopAPI {
     codexSetModel: (id, model) => invoke('codex:setModel', id, model),
     codexSetEffort: (id, level) => invoke('codex:setEffort', id, level),
     codexStop: (id) => invoke('codex:stop', id),
-    codexHistory: (sessionId) => invoke('codex:history', sessionId),
+    codexHistory: (sessionId, accountId) => invoke('codex:history', sessionId, accountId),
+    codexAccounts: {
+      list: () => invoke('codexAccounts:list'),
+      status: (id) => invoke('codexAccounts:status', id),
+      logout: (id) => invoke('codexAccounts:logout', id),
+      add: (name) => invoke('codexAccounts:add', name),
+      rename: (id, name) => invoke('codexAccounts:rename', id, name),
+      remove: (id) => invoke('codexAccounts:remove', id),
+      setActive: (id) => invoke('codexAccounts:setActive', id),
+      loginCommand: (id) => invoke('codexAccounts:loginCommand', id),
+      copySession: (sessionId, fromId, toId) => invoke('codexAccounts:copySession', sessionId, fromId, toId),
+    },
     codexLoginCommand: () => invoke('codex:loginCommand'),
     onCodexEvent: (callback) => on('codex:event', callback),
 
@@ -233,6 +245,17 @@ function createApi(): DesktopAPI {
     agySetEffort: (id, level) => invoke('agy:setEffort', id, level),
     agyStop: (id) => invoke('agy:stop', id),
     agyUsage: (id, force) => invoke('agy:usage', id, force),
+    agyAccounts: {
+      list: () => invoke('agyAccounts:list'),
+      status: (id) => invoke('agyAccounts:status', id),
+      logout: (id) => invoke('agyAccounts:logout', id),
+      add: (name) => invoke('agyAccounts:add', name),
+      rename: (id, name) => invoke('agyAccounts:rename', id, name),
+      remove: (id) => invoke('agyAccounts:remove', id),
+      setActive: (id) => invoke('agyAccounts:setActive', id),
+      loginCommand: (id) => invoke('agyAccounts:loginCommand', id),
+      copySession: (sessionId, fromId, toId) => invoke('agyAccounts:copySession', sessionId, fromId, toId),
+    },
     onAgyEvent: (callback) => on('agy:event', callback),
 
     // Orca Mobile

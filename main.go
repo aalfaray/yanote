@@ -15,8 +15,10 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"yanote/internal/config"
+	"yanote/internal/instance"
 	"yanote/internal/language"
 	"yanote/internal/logsvc"
+	"yanote/internal/winapi"
 )
 
 //go:embed all:dist
@@ -103,7 +105,20 @@ func main() {
 		mainLog.Error("page not embedded", err, nil)
 		return
 	}
-	app := NewApp(dataDir, logService, mobileBundle, iconPNG, production, portable)
+	// A notification click launches yanote with yanote://focus-tab/<window>/<tab>: hand it to
+	// that window instead of opening another one
+	if n, tab, ok := winapi.FocusTabFromArg(os.Args[1:]); ok && instance.Forward(dataDir, n, tab) {
+		return
+	}
+	// Several windows can run at once (one per project): each takes its own slot
+	slot, err := instance.Acquire(dataDir)
+	if err != nil {
+		mainLog.Error("no window slot left", err, nil)
+		return
+	}
+	defer slot.Release()
+	app := NewApp(dataDir, logService, mobileBundle, iconPNG, production, portable, slot.N)
+	slot.Listen(app.focusTab)
 
 	bg := options.NewRGB(255, 255, 255)
 	if app.config()["darkMode"] == true {
@@ -143,15 +158,6 @@ func main() {
 				}
 				next.ServeHTTP(w, r)
 			})
-		}
-	}
-	// One yanote at a time: launching it again hands the folder/file/tab to the open window
-	if production {
-		opts.SingleInstanceLock = &options.SingleInstanceLock{
-			UniqueId: "com.yanote.app",
-			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
-				app.onSecondInstance(d.Args, d.WorkingDirectory)
-			},
 		}
 	}
 	if err := wails.Run(opts); err != nil {

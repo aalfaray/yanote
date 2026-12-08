@@ -13,13 +13,13 @@ const PREFS_STORAGE_KEY = 'yanote.claude.chatPrefs';
 
 /**
  * Mode every new chat starts in: full access, the agent works without asking (user decision
- * 2026-12-08). Antigravity has no "never ask" mode; Auto is its closest (asks only before
- * irreversible actions). The picker in the chat can still lower it for that chat.
+ * 2026-12-08). Antigravity's "full-access" is yanote's own mode (internal/agy): its Auto mode
+ * plus every remaining permission approved at once. The picker can still lower it per chat.
  */
 export const DEFAULT_CHAT_MODE: Record<ChatProvider, string> = {
   claude: 'bypassPermissions',
   codex: 'danger-full-access',
-  antigravity: 'auto',
+  antigravity: 'full-access',
 };
 
 /** Last model picked in a chat (new chats start with it) and other chat choices. */

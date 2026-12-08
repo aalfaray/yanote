@@ -38,6 +38,8 @@ type Result struct {
 	Error      string `json:"error,omitempty"`
 	Executable string `json:"executable,omitempty"`
 	Source     string `json:"source,omitempty"`
+	// Cwd is the folder the agent works in (the chat shows it and opens it in Explorer)
+	Cwd string `json:"cwd,omitempty"`
 }
 
 type pendingPerm struct {
@@ -134,11 +136,12 @@ func (s *ChatService) Start(o StartOptions, configDir, fallbackCwd string, emit 
 		args = append(args, "--resume", o.Resume)
 	}
 
+	workDir := envpath.ResolveCwd(o.Cwd, fallbackCwd)
 	conn, err := Dial(ConnOptions{
 		Exe:  exe,
 		Args: args,
 		Env:  env,
-		Cwd:  envpath.ResolveCwd(o.Cwd, fallbackCwd),
+		Cwd:  workDir,
 		OnMessage: func(raw json.RawMessage, _ string) {
 			sess.send(Event{"type": "message", "message": raw})
 		},
@@ -207,7 +210,7 @@ func (s *ChatService) Start(o StartOptions, configDir, fallbackCwd string, emit 
 			s.reportApplied(sess)
 		}
 	}()
-	return Result{Success: true, Executable: exe, Source: "user"}
+	return Result{Success: true, Executable: exe, Source: "user", Cwd: workDir}
 }
 
 func lastLines(s string, n int) string {

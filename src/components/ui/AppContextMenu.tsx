@@ -117,7 +117,7 @@ export const AppContextMenu: React.FC<AppContextMenuProps> = ({ x, y, entries, o
       // Don't take the focus/selection away from what was right-clicked
       onMouseDown={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
-      className="fixed z-[999999] w-60 max-w-[calc(100vw-8px)] max-h-[calc(100vh-8px)] overflow-y-auto bg-popover text-popover-foreground border border-border rounded-md shadow-sm py-1 select-none text-xs font-medium animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[999999] w-60 max-w-[calc(100vw-8px)] max-h-[calc(100vh-8px)] overflow-y-auto bg-popover text-popover-foreground border border-border rounded-md shadow-sm py-1 select-none text-xs font-medium animate-in fade-in zoom-in-95 duration-100 transition-none"
     >
       {entries.map((entry, i) => {
         if (entry === 'separator') return <div key={`sep-${i}`} className="my-1 border-t border-border" />;

@@ -414,7 +414,10 @@ type StartOptions struct {
 	Resume         string `json:"resume"`
 	PermissionMode string `json:"permissionMode"`
 	Model          string `json:"model"`
+	AccountID      string `json:"accountId"`
 }
+
+var errNoCodex = errors.New("No encontré el ejecutable de Codex. Instala Codex CLI o reinstala yanote.")
 
 // Result is the generic answer.
 type Result struct {
@@ -423,6 +426,8 @@ type Result struct {
 	Error      string `json:"error,omitempty"`
 	Executable string `json:"executable,omitempty"`
 	Source     string `json:"source,omitempty"`
+	// Cwd is the folder the agent works in (the chat shows it and opens it in Explorer)
+	Cwd string `json:"cwd,omitempty"`
 }
 
 func (s *Service) get(id string) *session {
@@ -447,8 +452,8 @@ func (s *Service) settings(ss *session) {
 	ss.send(applied)
 }
 
-// Start opens a Codex chat.
-func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (res Result) {
+// Start opens a Codex chat; home is the account's CODEX_HOME ("" = the normal one).
+func (s *Service) Start(o StartOptions, home, fallbackCwd string, emit func(Event)) (res Result) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Panic("codex start", r, logsvc.Ctx{"id": o.ID})
@@ -482,13 +487,17 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 			emit(e)
 		}
 	}
-	env := envpath.WithFreshPath(s.Env())
+	base := s.Env()
+	if home != "" {
+		base.Set("CODEX_HOME", home)
+	}
+	env := envpath.WithFreshPath(base)
 	exe := FindExecutable(env)
 	if exe == "" {
 		s.mu.Lock()
 		delete(s.sessions, o.ID)
 		s.mu.Unlock()
-		return Result{Error: "No encontré el ejecutable de Codex. Instala Codex CLI o reinstala yanote."}
+		return Result{Error: errNoCodex.Error()}
 	}
 	// The npm package ships helper tools next to the binary (rg…)
 	root := filepath.Dir(filepath.Dir(exe))
@@ -497,7 +506,7 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 		env.Set("CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "codex_sdk_ts")
 	}
 	ss.exe, ss.env = exe, env
-	models := ReadModels(s.Env())
+	models := ReadModels(base)
 	if ss.model != "" {
 		found := false
 		for _, m := range models {
@@ -511,7 +520,7 @@ func (s *Service) Start(o StartOptions, fallbackCwd string, emit func(Event)) (r
 	}
 	ss.send(Event{"type": "capabilities", "commands": []any{}, "models": models, "modes": Modes})
 	s.settings(ss)
-	return Result{Success: true, Executable: exe, Source: "bundled"}
+	return Result{Success: true, Executable: exe, Source: "bundled", Cwd: ss.cwd}
 }
 
 func (s *Service) args(ss *session, images []string) []string {

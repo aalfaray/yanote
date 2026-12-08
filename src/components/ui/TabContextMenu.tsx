@@ -105,7 +105,7 @@ export const TabContextMenu: React.FC<TabContextMenuProps> = ({
       aria-label={t("Menú contextual de pestaña")}
       data-testid="tab-context-menu"
       style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
-      className="fixed z-[999999] w-64 bg-popover text-popover-foreground border border-border rounded-md shadow-sm py-1 select-none text-xs font-medium animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[999999] w-64 bg-popover text-popover-foreground border border-border rounded-md shadow-sm py-1 select-none text-xs font-medium animate-in fade-in zoom-in-95 duration-100 transition-none"
       onClick={(e) => e.stopPropagation()}
     >
       {/* 1. Renombrar */}

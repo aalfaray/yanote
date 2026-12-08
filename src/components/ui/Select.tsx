@@ -426,11 +426,15 @@ export function Select({
               maxWidth: `${dropdownCoords.maxWidth}px`,
               zIndex: 999999,
               visibility: isPositioned ? 'visible' : 'hidden',
-              transformOrigin: dropdownCoords.placement === 'top' ? 'bottom left' : 'top left',
             }}
             className={cn(
               'overflow-y-auto max-h-60 rounded-md border border-border bg-popover text-popover-foreground shadow-md py-1 text-xs select-none outline-none',
-              isPositioned && 'animate-in fade-in zoom-in-95 duration-100',
+              // A short fade that slides a few pixels out of the trigger. transition-none: the
+              // animation's duration-100 would otherwise also animate top/left (transition-property
+              // defaults to all), flying the menu in from the top left corner when it is placed.
+              'transition-none',
+              isPositioned && 'animate-in fade-in duration-100 ease-out',
+              isPositioned && (dropdownCoords.placement === 'top' ? 'slide-in-from-bottom-1' : 'slide-in-from-top-1'),
               contentClassName
             )}
           >

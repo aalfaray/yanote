@@ -75,7 +75,6 @@ interface ClaudeChatViewProps {
   /** Opens Claude Code's own sign-in (`claude auth login`) for that account */
 
   onLogin?: (account: { id: string; name: string }) => void;
-  onProviderLogin?: () => void;
   /** Claude account this chat uses (see ClaudeAccountMenu); the main one when missing */
 
   accountId?: string;
@@ -475,7 +474,6 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   onTopic,
   resumeSessionId,
   onLogin,
-  onProviderLogin,
   accountId: initialAccountId,
   onAccountChange,
   initialDraft,
@@ -509,6 +507,8 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const titledRef = useRef(false);
   const executableRef = useRef<string | undefined>(undefined);
   // Which executable this chat runs, for the file explorer's agent list
+  // Folder the backend started the agent in (shown before the agent reports its own)
+  const [startCwd, setStartCwd] = useState<string | null>(null);
   const [launch, setLaunch] = useState<{ executable?: string; source?: 'user' | 'bundled' | 'sdk' }>({});
   const [accountId, setAccountId] = useState(initialAccountId || 'default');
   const accountRef = useRef(accountId);
@@ -530,11 +530,18 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   // Right-click > "Leer en voz alta" on a selection of this tab
   useReadAloudRequests(tabId, speech.play);
   const api = window.yanoteAPI;
+  // Every agent can switch between several signed-in accounts
+  const accountsApi = isClaude ? api?.claudeAccounts : provider === 'codex' ? api?.codexAccounts : api?.agyAccounts;
+  const hasAccounts = Boolean(accountsApi);
   const backend = useMemo(() => getChatBackend(api, provider), [api, provider]);
   const agentName = PROVIDER_LABELS[provider];
   // Claude's modes are built in; Antigravity reports its own
   const modes = state.modes?.length && !isClaude
-    ? state.modes.map((m) => ({ value: m.id, label: provider === 'codex' ? t(m.name) : m.name, hint: provider === 'codex' ? t(m.description || m.name) : m.description || m.name }))
+    ? state.modes.map((m) => {
+        // Codex's modes and yanote's own "full-access" come in Spanish; Antigravity's own, in English
+        const ours = provider === 'codex' || m.id === 'full-access';
+        return { value: m.id, label: ours ? t(m.name) : m.name, hint: ours ? t(m.description || m.name) : m.description || m.name };
+      })
     : provider === 'codex' ? [{ value: 'danger-full-access', label: t("Acceso total"), hint: '' }] : getModes();
 
   // Start (or resume) the agent process for this tab
@@ -559,7 +566,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
         cwd,
         permissionMode: mode,
         resume: sessionIdRef.current,
-        ...(isClaude ? { accountId: accountRef.current } : {}),
+        ...(hasAccounts ? { accountId: accountRef.current } : {}),
         ...(selectedModelRef.current ? { model: selectedModelRef.current } : {}),
       })
       .then((res) => {
@@ -567,6 +574,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
         setStarting(false);
         executableRef.current = res.executable;
         setLaunch({ executable: res.executable, source: res.source });
+        if (res.cwd) setStartCwd(res.cwd);
         if (!res.success) {
           pendingResendRef.current = null;
           dispatch({ type: 'event', event: { id: tabId, type: 'error', error: t("No se pudo iniciar {0}: {1}", [agentName, res.error]) } });
@@ -677,7 +685,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   // Show the saved transcript; the SDK resumes the conversation on the next message.
   useEffect(() => {
     if (!resumeSessionId) return;
-    const loadHistory = isClaude ? api?.claudeHistory?.(resumeSessionId, accountRef.current) : provider === 'codex' ? api?.codexHistory?.(resumeSessionId) : undefined;
+    const loadHistory = isClaude ? api?.claudeHistory?.(resumeSessionId, accountRef.current) : provider === 'codex' ? api?.codexHistory?.(resumeSessionId, accountRef.current) : undefined;
     if (!loadHistory) return;
     let cancelled = false;
     void loadHistory.then((messages) => {
@@ -712,15 +720,15 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
 
   // Name of the account in use, for the header chip
   useEffect(() => {
-    if (!isClaude || !api?.claudeAccounts) return;
+    if (!accountsApi) return;
     let cancelled = false;
-    void api?.claudeAccounts?.list().then(({ accounts }) => {
+    void accountsApi.list().then(({ accounts }) => {
       if (!cancelled) setAccountName(accounts.find((a) => a.id === accountId)?.name || t("Principal"));
     }).catch((err) => logError('ClaudeChatView.accountName', err)).finally(() => { if (!cancelled) setAccountReadyId(accountId); });
     return () => {
       cancelled = true;
     };
-  }, [api, isClaude, accountId, accountMenuOpen]);
+  }, [accountsApi, accountId, accountMenuOpen]);
 
   /** Continue this conversation with another account: copy it there, then resume it with that sign-in. */
 
@@ -732,7 +740,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
     const sid = sessionIdRef.current;
     let carried = Boolean(sid);
     if (sid) {
-      const res = await api?.claudeAccounts?.copySession(sid, accountRef.current, account.id);
+      const res = await accountsApi?.copySession(sid, accountRef.current, account.id);
       if (res && !res.success) {
         // Nothing to carry over: the other account starts a fresh conversation
         sessionIdRef.current = undefined;
@@ -743,7 +751,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
     accountRef.current = account.id;
     setAccountId(account.id);
     setAccountName(account.name);
-    void api?.claudeAccounts?.setActive(account.id);
+    void accountsApi?.setActive(account.id);
     onAccountChange?.(account.id);
     dispatch({ type: 'auth_retry' });
     dispatch({
@@ -818,7 +826,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
     }
     if (provider === 'codex' && /^\/login\s*$/i.test(text)) {
       resetDraft('');
-      onProviderLogin?.();
+      onLogin?.({ id: accountId, name: accountName });
       return;
     }
     if ((!text && images.length === 0) || !backend || starting || state.ended) return;
@@ -845,7 +853,16 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
       setDraft((current) => current || text);
       setImages((current) => current.length ? current : images);
     }
-  }, [draft, images, backend, tabId, starting, state.ended, isClaude, provider, onProviderLogin, setDraft, resetDraft, resumeSessionId, onTopic]);
+  }, [draft, images, backend, tabId, starting, state.ended, isClaude, provider, onLogin, accountId, accountName, setDraft, resetDraft, resumeSessionId, onTopic]);
+
+  const openWorkingFolder = async () => {
+    try {
+      const err = await api?.openPath?.(cwdPath);
+      if (err) dispatch({ type: 'notice', text: t("No se pudo abrir la carpeta: {0}", [err]), tone: 'error' });
+    } catch (err) {
+      logError('ClaudeChatView.openWorkingFolder', err, { cwdPath });
+    }
+  };
 
   const interrupt = useCallback(() => {
     backend?.interrupt(tabId);
@@ -1019,7 +1036,8 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const visible = topLevelItems(state.items);
   const lastTextId = [...visible].reverse().find((i) => i.kind === 'text')?.id;
   const streamingSomething = state.items.some((i) => (i.kind === 'text' || i.kind === 'thinking') && i.streaming);
-  const cwdPath = (state.cwd || cwd || '').trim();
+  // Where the agent works: what it reports, else the folder the backend started it in
+  const cwdPath = (state.cwd || startCwd || cwd || '').trim();
   // What Claude will really use next turn (its resolved settings), falling back to what it last reported
   const shownModelId = provider === 'codex' ? (selectedModel && selectedModel !== 'default' ? selectedModel : '') : state.appliedModel || state.model;
   // Claude ids read better formatted; other agents (Antigravity) report their own display names
@@ -1059,9 +1077,23 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
       <div className="h-8 shrink-0 flex items-center gap-1.5 px-2 border-b border-border text-[10.5px] font-semibold overflow-hidden whitespace-nowrap">
         <AgentLogo provider={provider} size={13} />
         {/* Full working folder; when it doesn't fit it trims from the left so the folder name stays visible */}
-        <span className="truncate min-w-0 [direction:rtl] text-left" title={cwdPath || agentName} data-testid="claude-cwd">
-          <bdi dir="ltr">{cwdPath || agentName}</bdi>
-        </span>
+        {cwdPath && api?.openPath ? (
+          // Click: open the working folder in Explorer
+          <button
+            type="button"
+            onClick={() => void openWorkingFolder()}
+            className="truncate min-w-0 [direction:rtl] text-left cursor-pointer rounded-sm hover:underline decoration-1 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={t("Abrir {0} en el Explorador", [cwdPath])}
+            aria-label={t("Abrir {0} en el Explorador", [cwdPath])}
+            data-testid="claude-cwd"
+          >
+            <bdi dir="ltr">{cwdPath}</bdi>
+          </button>
+        ) : (
+          <span className="truncate min-w-0 [direction:rtl] text-left" title={cwdPath || agentName} data-testid="claude-cwd">
+            <bdi dir="ltr">{cwdPath || agentName}</bdi>
+          </span>
+        )}
         {shownModel && (
           <span
             className="hidden min-[360px]:inline opacity-60 truncate"
@@ -1074,22 +1106,22 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
         )}
         {!shownModel && (starting || defaultsLoading) && <LoadingSkeleton label={t("Cargando modelo del chat")} variant="line" className="hidden min-[360px]:flex" />}
         <span className="flex-1" />
-        {provider === 'codex' && onProviderLogin && (
-          <button type="button" onClick={onProviderLogin} title={t("Iniciar sesión en Codex")} aria-label={t("Iniciar sesión en Codex")} className={`${btn} h-6 px-1.5 bg-card dark:bg-muted`}>
+        {provider === 'codex' && onLogin && (
+          <button type="button" onClick={() => onLogin({ id: accountId, name: accountName })} title={t("Iniciar sesión en Codex")} aria-label={t("Iniciar sesión en Codex")} className={`${btn} h-6 px-1.5 bg-card dark:bg-muted`}>
             <UserRound size={11} strokeWidth={1.75} />
           </button>
         )}
-        {isClaude && (
+        {hasAccounts && (
           <button
             type="button"
             onClick={() => setAccountMenuOpen((o) => !o)}
-            title={t("Cuenta de Claude: {0} (clic para cambiar)", [accountName])}
-            aria-label={t("Cuenta de Claude: {0}", [accountName])}
+            title={isClaude ? t("Cuenta de Claude: {0} (clic para cambiar)", [accountName]) : t("Cuenta de {0}: {1} (clic para cambiar)", [agentName, accountName])}
+            aria-label={isClaude ? t("Cuenta de Claude: {0}", [accountName]) : t("Cuenta de {0}: {1}", [agentName, accountName])}
             aria-expanded={accountMenuOpen}
             className={`${btn} h-6 px-1.5 max-w-[9rem] shrink-0 bg-card dark:bg-muted ${accountMenuOpen ? 'bg-accent text-foreground' : ''}`}
           >
             <UserRound size={11} strokeWidth={1.75} className="shrink-0" />
-            <span className="truncate hidden min-[400px]:inline">{api?.claudeAccounts && accountReadyId !== accountId ? <LoadingSkeleton label={t("Cargando cuenta del chat")} variant="line" className="max-w-16" /> : accountName}</span>
+            <span className="truncate hidden min-[400px]:inline">{accountsApi && accountReadyId !== accountId ? <LoadingSkeleton label={t("Cargando cuenta del chat")} variant="line" className="max-w-16" /> : accountName}</span>
             <ChevronDown size={10} strokeWidth={1.75} className="shrink-0" />
           </button>
         )}
@@ -1134,8 +1166,9 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
         )}
       </div>
 
-      {isClaude && accountMenuOpen && (
+      {hasAccounts && accountMenuOpen && (
         <ClaudeAccountMenu
+          agent={provider}
           currentId={accountId}
           onClose={() => setAccountMenuOpen(false)}
           onSwitch={(a) => void switchAccount(a)}
@@ -1253,10 +1286,10 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
               <p className="text-[12px] opacity-80">
                 {provider === 'codex' ? t("Inicia sesión con tu cuenta de ChatGPT mediante el acceso oficial de Codex. Después vuelve a este chat y pulsa reintentar.") : t("El chat usa Claude Code con tu propia cuenta: tu suscripción de Claude o una API key de Anthropic. Se abrirá una terminal con el inicio de sesión oficial de Claude Code, que continúa en tu navegador. yanote no ve tus credenciales.")}</p>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => provider === 'codex' ? onProviderLogin?.() : onLogin?.({ id: accountId, name: accountName })} className={`${btn} h-7 px-2.5 bg-accent text-foreground`}>
+                <button type="button" onClick={() => onLogin?.({ id: accountId, name: accountName })} className={`${btn} h-7 px-2.5 bg-accent text-foreground`}>
                   {t("Iniciar sesión")}{accountId !== 'default' ? ` (${accountName})` : ''}
                 </button>
-                {isClaude && (
+                {hasAccounts && (
                   <button type="button" onClick={() => setAccountMenuOpen(true)} className={`${btn} h-7 px-2.5 bg-card dark:bg-muted`}>
                     <UserRound size={11} strokeWidth={1.75} /> {' '}{t("Usar otra cuenta")}</button>
                 )}
@@ -1394,7 +1427,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
                 title={modes.find((m) => m.value === mode)?.hint}
                 aria-label={t("Modo de permisos")}
                 className={`max-w-[9.5rem] px-1 font-semibold ${
-                  mode === 'bypassPermissions' || mode === 'danger-full-access'
+                  mode === 'bypassPermissions' || mode === 'danger-full-access' || mode === 'full-access'
                     ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
                     : mode === 'plan'
                     ? 'bg-secondary text-foreground'

@@ -19,6 +19,12 @@ export interface AppConfig {
   /** Extra Claude accounts and the one new chats use */
   claudeAccounts?: { id: string; name: string; configDir: string }[];
   activeClaudeAccount?: string;
+  /** Extra Codex accounts (one CODEX_HOME each) and the one new Codex chats use */
+  codexAccounts?: { id: string; name: string; configDir: string }[];
+  activeCodexAccount?: string;
+  /** Extra Antigravity accounts and the one new Antigravity chats use */
+  agyAccounts?: { id: string; name: string; configDir: string }[];
+  activeAgyAccount?: string;
   /** Saved ideas, newest first */
   ideas?: SavedIdea[];
   /** Windows notification when a Claude chat finishes or waits for you (default on) */
@@ -208,6 +214,23 @@ export interface ClaudeInstallInfo {
   version: string | null;
 }
 
+/** Several accounts of one agent (Claude, Codex): each one its own CLI sign-in */
+export interface AgentAccountsApi {
+    list: () => Promise<{ accounts: ClaudeAccount[]; activeId: string }>;
+    status: (id: string) => Promise<ClaudeAccountStatus>;
+    usage?: (id: string, force?: boolean) => Promise<ClaudeUsage>;
+    /** Claude Code's own `auth logout` for that account (the main one: on the whole PC) */
+    logout: (id: string) => Promise<{ success: boolean; error?: string }>;
+    add: (name?: string) => Promise<ClaudeAccount>;
+    rename: (id: string, name: string) => Promise<boolean>;
+    remove: (id: string) => Promise<boolean>;
+    setActive: (id: string) => Promise<boolean>;
+    /** PowerShell line running Claude Code's own `auth login` for that account */
+    loginCommand: (id: string) => Promise<string | null>;
+    /** Copies a conversation so another account can resume it */
+    copySession: (sessionId: string, fromId: string, toId: string) => Promise<{ success: boolean; copied?: boolean; error?: string }>;
+}
+
 export interface DesktopAPI {
   getLocaleInfo?: () => Promise<import('../lib/i18n').LocaleInfo>;
   // Window controls
@@ -269,6 +292,8 @@ export interface DesktopAPI {
   onTermEvent?: (callback: (event: TermEvent) => void) => () => void;
   // App version & updates
   getAppVersion?: () => Promise<string>;
+  /** Opens another yanote window (another project); `folder` becomes its working folder */
+  newWindow?: (folder?: string) => Promise<boolean>;
   getUpdateMode?: () => Promise<UpdateMode>;
   /** Manual check; the result arrives as update events */
   checkForUpdates?: () => Promise<{ success: boolean; mode?: UpdateMode; error?: string }>;
@@ -295,7 +320,7 @@ export interface DesktopAPI {
   onOpenTarget?: (callback: (target: OpenTarget) => void) => () => void;
 
   // Claude chat sessions (Agent SDK)
-  claudeStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: ClaudePermissionMode; model?: string; accountId?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk' }>;
+  claudeStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: ClaudePermissionMode; model?: string; accountId?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk'; cwd?: string }>;
   claudeSend?: (id: string, payload: { text: string; images?: ClaudeImageInput[] }) => ClaudeResult;
   claudeRespondPermission?: (id: string, requestId: string, decision: ClaudePermissionDecision) => Promise<boolean>;
   claudeInterrupt?: (id: string) => ClaudeResult;
@@ -313,37 +338,27 @@ export interface DesktopAPI {
   /** Model and effort from Claude Code's settings for that account/folder */
   claudeDefaults?: (accountId?: string, cwd?: string) => Promise<import('../lib/claudeChat').ClaudeDefaults>;
   /** Several Claude accounts (each one its own Claude Code sign-in) */
-  claudeAccounts?: {
-    list: () => Promise<{ accounts: ClaudeAccount[]; activeId: string }>;
-    status: (id: string) => Promise<ClaudeAccountStatus>;
-    usage?: (id: string, force?: boolean) => Promise<ClaudeUsage>;
-    /** Claude Code's own `auth logout` for that account (the main one: on the whole PC) */
-    logout: (id: string) => Promise<{ success: boolean; error?: string }>;
-    add: (name?: string) => Promise<ClaudeAccount>;
-    rename: (id: string, name: string) => Promise<boolean>;
-    remove: (id: string) => Promise<boolean>;
-    setActive: (id: string) => Promise<boolean>;
-    /** PowerShell line running Claude Code's own `auth login` for that account */
-    loginCommand: (id: string) => Promise<string | null>;
-    /** Copies a conversation so another account can resume it */
-    copySession: (sessionId: string, fromId: string, toId: string) => Promise<{ success: boolean; copied?: boolean; error?: string }>;
-  };
+  claudeAccounts?: AgentAccountsApi;
+  /** Several Codex accounts (each one its own CODEX_HOME sign-in); same shape as claudeAccounts */
+  codexAccounts?: AgentAccountsApi;
+  /** Several Antigravity (Google) accounts: one sign-in per PC, swapped when the account changes */
+  agyAccounts?: AgentAccountsApi;
   onClaudeEvent?: (callback: (event: ClaudeEvent) => void) => () => void;
 
   // Codex SDK chat — same renderer events as Claude
-  codexStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: string; model?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk' }>;
+  codexStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: string; model?: string; accountId?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk'; cwd?: string }>;
   codexSend?: (id: string, payload: { text: string; images?: ClaudeImageInput[] }) => ClaudeResult;
   codexInterrupt?: (id: string) => ClaudeResult;
   codexSetPermissionMode?: (id: string, mode: string) => ClaudeResult;
   codexSetModel?: (id: string, model: string | null) => ClaudeResult;
   codexSetEffort?: (id: string, level: ClaudeEffortLevel | null) => ClaudeResult;
   codexStop?: (id: string) => Promise<boolean>;
-  codexHistory?: (sessionId: string) => Promise<Record<string, unknown>[]>;
+  codexHistory?: (sessionId: string, accountId?: string) => Promise<Record<string, unknown>[]>;
   codexLoginCommand?: () => Promise<string>;
   onCodexEvent?: (callback: (event: ClaudeEvent) => void) => () => void;
 
   // Antigravity CLI (Gemini) chat over ACP — same events as Claude
-  agyStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: string; model?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk' }>;
+  agyStart?: (options: { id: string; cwd?: string; resume?: string; permissionMode?: string; model?: string; accountId?: string }) => Promise<{ success: boolean; reused?: boolean; error?: string; executable?: string; source?: 'user' | 'bundled' | 'sdk'; cwd?: string }>;
   agySend?: (id: string, payload: { text: string; images?: ClaudeImageInput[] }) => ClaudeResult;
   agyRespondPermission?: (id: string, requestId: string, decision: ClaudePermissionDecision) => Promise<boolean>;
   agyInterrupt?: (id: string) => ClaudeResult;

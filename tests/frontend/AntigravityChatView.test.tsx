@@ -69,4 +69,20 @@ describe('Antigravity session lifecycle', () => {
     await waitFor(() => expect(api.agyStart).toHaveBeenLastCalledWith(expect.objectContaining({ resume: 'saved-session' })));
     await waitFor(() => expect(screen.getByLabelText('Mensaje para Antigravity')).toBeEnabled());
   });
+
+  it('starts with its Antigravity account and offers the Antigravity accounts menu', async () => {
+    api.agyAccounts = {
+      list: vi.fn().mockResolvedValue({ accounts: [{ id: 'default', name: 'Principal', configDir: null, isDefault: true }, { id: 'acc-g', name: 'Personal', configDir: 'x', isDefault: false }], activeId: 'acc-g' }),
+      status: vi.fn().mockResolvedValue({ success: true, loggedIn: true, method: 'google', email: 'yo@gmail.com' }),
+      copySession: vi.fn(), setActive: vi.fn(), add: vi.fn(), rename: vi.fn(), remove: vi.fn(), logout: vi.fn(), loginCommand: vi.fn(),
+    };
+    render(<ClaudeChatView tabId="g1" provider="antigravity" accountId="acc-g" isActive />);
+    await waitFor(() => expect(api.agyStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'g1', accountId: 'acc-g' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cuenta de Antigravity: Personal' }));
+    const menu = await screen.findByRole('dialog', { name: 'Cuentas de Antigravity' });
+    expect(menu).toHaveTextContent('yo@gmail.com');
+    expect(menu).toHaveTextContent('una sola sesión de Google');
+    // Auto-switch on usage limits is Claude-only
+    expect(screen.queryByText(/Cambiar de cuenta automáticamente/)).not.toBeInTheDocument();
+  });
 });

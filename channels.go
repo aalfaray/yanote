@@ -64,6 +64,13 @@ func (a *App) register() {
 		return a.applyOpenTarget(t), nil
 	})
 	r.Handle("app:getLocaleInfo", func(ipc.Args) (any, error) { return a.lang.Info(), nil })
+	// Another window (another project); a folder opens there
+	r.Handle("app:newWindow", func(args ipc.Args) (any, error) {
+		if err := a.newWindow(args.Str(0)); err != nil {
+			return false, err
+		}
+		return true, nil
+	})
 	r.Handle("app:getVersion", func(ipc.Args) (any, error) { return appVersion, nil })
 	r.Handle("app:revealInExplorer", func(args ipc.Args) (any, error) {
 		p := args.Str(0)
@@ -92,7 +99,7 @@ func (a *App) register() {
 		if p.SkipIfFocused && winapi.IsLookingAt() {
 			return false, nil
 		}
-		return winapi.Notify(*p.Title, p.Body, p.TabID, a.iconPath), nil
+		return winapi.Notify(*p.Title, p.Body, a.slot, p.TabID, a.iconPath), nil
 	})
 	// Undo/redo/cut/copy/paste run in the page itself (desktopBridge.ts); kept for completeness
 	r.Handle("app:editCommand", func(ipc.Args) (any, error) { return false, nil })
@@ -337,7 +344,7 @@ func (a *App) register() {
 	r.Handle("codex:start", func(args ipc.Args) (any, error) {
 		var o codex.StartOptions
 		args.Decode(0, &o)
-		return a.codex.Start(o, a.notesPath(), func(e codex.Event) { a.emit("codex:event", e) }), nil
+		return a.codex.Start(o, a.codexAccounts.HomeFor(o.AccountID), a.notesPath(), func(e codex.Event) { a.emit("codex:event", e) }), nil
 	})
 	r.Handle("codex:send", func(args ipc.Args) (any, error) {
 		var p codex.Payload
@@ -349,13 +356,43 @@ func (a *App) register() {
 	r.Handle("codex:setModel", func(args ipc.Args) (any, error) { return a.codex.SetModel(args.Str(0), args.Str(1)), nil })
 	r.Handle("codex:setEffort", func(args ipc.Args) (any, error) { return a.codex.SetEffort(args.Str(0), args.StrPtr(1)), nil })
 	r.Handle("codex:stop", func(args ipc.Args) (any, error) { return a.codex.Stop(args.Str(0)), nil })
-	r.Handle("codex:history", func(args ipc.Args) (any, error) { return codex.ReadHistory(args.Str(0), envpath.Current()) })
+	r.Handle("codex:history", func(args ipc.Args) (any, error) {
+		return codex.ReadHistory(args.Str(0), a.codexAccounts.EnvFor(args.Str(1), envpath.Current()))
+	})
+
+	// --- Codex accounts (same shape as claudeAccounts:*) ---
+	r.Handle("codexAccounts:list", func(ipc.Args) (any, error) { return a.codexAccounts.List(), nil })
+	r.Handle("codexAccounts:status", func(args ipc.Args) (any, error) { return a.codexAccounts.Status(args.Str(0)), nil })
+	r.Handle("codexAccounts:logout", func(args ipc.Args) (any, error) { return a.codexAccounts.Logout(args.Str(0)), nil })
+	r.Handle("codexAccounts:add", func(args ipc.Args) (any, error) {
+		acc, err := a.codexAccounts.Add(args.Str(0))
+		if err != nil {
+			return nil, err
+		}
+		return acc, nil
+	})
+	r.Handle("codexAccounts:rename", func(args ipc.Args) (any, error) { return a.codexAccounts.Rename(args.Str(0), args.Str(1)), nil })
+	r.Handle("codexAccounts:remove", func(args ipc.Args) (any, error) { return a.codexAccounts.Remove(args.Str(0)), nil })
+	r.Handle("codexAccounts:setActive", func(args ipc.Args) (any, error) { return a.codexAccounts.SetActive(args.Str(0)), nil })
+	r.Handle("codexAccounts:loginCommand", func(args ipc.Args) (any, error) {
+		if c := a.codexAccounts.LoginCommand(args.Str(0)); c != nil {
+			return *c, nil
+		}
+		return nil, nil
+	})
+	r.Handle("codexAccounts:copySession", func(args ipc.Args) (any, error) {
+		return a.codexAccounts.CopySession(args.Str(0), args.Str(1), args.Str(2)), nil
+	})
 	r.Handle("codex:loginCommand", func(ipc.Args) (any, error) { return a.codex.LoginCommand() })
 
 	// --- Antigravity ---
 	r.Handle("agy:start", func(args ipc.Args) (any, error) {
 		var o agy.StartOptions
 		args.Decode(0, &o)
+		// Antigravity has one sign-in per computer: put this chat's account in place first
+		if err := a.agyAccounts.Activate(o.AccountID, a.agy.RunningAccounts(o.ID)); err != nil {
+			return agy.Result{Error: err.Error()}, nil
+		}
 		return a.agy.Start(o, a.notesPath(), func(e agy.Event) { a.emit("agy:event", e) }), nil
 	})
 	r.Handle("agy:send", func(args ipc.Args) (any, error) {
@@ -373,6 +410,26 @@ func (a *App) register() {
 	r.Handle("agy:setModel", func(args ipc.Args) (any, error) { return a.agy.SetModel(args.Str(0), args.Str(1)), nil })
 	r.Handle("agy:setEffort", func(args ipc.Args) (any, error) { return a.agy.SetEffort(args.Str(0), args.StrPtr(1)), nil })
 	r.Handle("agy:stop", func(args ipc.Args) (any, error) { return a.agy.Stop(args.Str(0)), nil })
+	// --- Antigravity accounts (same shape as claudeAccounts:*) ---
+	r.Handle("agyAccounts:list", func(ipc.Args) (any, error) { return a.agyAccounts.List(), nil })
+	r.Handle("agyAccounts:status", func(args ipc.Args) (any, error) { return a.agyAccounts.Status(args.Str(0)), nil })
+	r.Handle("agyAccounts:logout", func(args ipc.Args) (any, error) { return a.agyAccounts.Logout(args.Str(0)), nil })
+	r.Handle("agyAccounts:add", func(args ipc.Args) (any, error) {
+		acc, err := a.agyAccounts.Add(args.Str(0))
+		if err != nil {
+			return nil, err
+		}
+		return acc, nil
+	})
+	r.Handle("agyAccounts:rename", func(args ipc.Args) (any, error) { return a.agyAccounts.Rename(args.Str(0), args.Str(1)), nil })
+	r.Handle("agyAccounts:remove", func(args ipc.Args) (any, error) { return a.agyAccounts.Remove(args.Str(0)), nil })
+	r.Handle("agyAccounts:setActive", func(args ipc.Args) (any, error) { return a.agyAccounts.SetActive(args.Str(0)), nil })
+	r.Handle("agyAccounts:loginCommand", func(args ipc.Args) (any, error) {
+		return a.agyAccounts.LoginCommand(args.Str(0), a.agy.RunningAccounts(""))
+	})
+	r.Handle("agyAccounts:copySession", func(args ipc.Args) (any, error) {
+		return a.agyAccounts.CopySession(args.Str(0), args.Str(1), args.Str(2)), nil
+	})
 	r.Handle("agy:usage", func(args ipc.Args) (any, error) {
 		return a.agyUsage.Usage(a.agy.ModelOf(args.Str(0)), args.Bool(1)), nil
 	})

@@ -2,7 +2,7 @@ import { t, useLanguage } from '../lib/i18n';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, LogIn, LogOut, Plus, Trash2, UserRound, X, RefreshCw } from 'lucide-react';
 import { logError } from '../lib/logger';
-import type { ClaudeAccount, ClaudeAccountStatus, ClaudeUsage } from '../types/desktop';
+import type { AgentAccountsApi, ClaudeAccount, ClaudeAccountStatus, ClaudeUsage } from '../types/desktop';
 import { LoadingSkeleton } from './ui/Skeleton';
 import { UsageWindowMeter } from './ClaudeUsageMeter';
 import { describeWindow } from '../lib/claudeUsage';
@@ -29,6 +29,8 @@ interface ClaudeAccountMenuProps {
   /** Run Claude Code's own sign-in for that account */
 
   onLogin: (account: ClaudeAccount) => void;
+  /** Whose accounts: Claude (default), Codex or Antigravity */
+  agent?: 'claude' | 'codex' | 'antigravity';
 }
 
 /**
@@ -36,9 +38,12 @@ interface ClaudeAccountMenuProps {
  * so switching is one click (after signing in once). Mobile-first: full width at 340px.
  */
 
-export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId, onClose, onSwitch, onLogin }) => {
+export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId, onClose, onSwitch, onLogin, agent = 'claude' }) => {
   useLanguage();
-  const api = window.yanoteAPI?.claudeAccounts;
+  const isClaude = agent === 'claude';
+  const isCodex = agent === 'codex';
+  const api: AgentAccountsApi | undefined = isClaude ? window.yanoteAPI?.claudeAccounts : isCodex ? window.yanoteAPI?.codexAccounts : window.yanoteAPI?.agyAccounts;
+  const title = isClaude ? t("Cuentas de Claude") : isCodex ? t("Cuentas de Codex") : t("Cuentas de Antigravity");
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
   const [statuses, setStatuses] = useState<Record<string, ClaudeAccountStatus>>({});
   const [adding, setAdding] = useState(false);
@@ -175,11 +180,11 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
     <div
       ref={boxRef}
       role="dialog"
-      aria-label={t("Cuentas de Claude")}
+      aria-label={title}
       className="absolute top-9 right-2 left-2 min-[420px]:left-auto min-[420px]:w-80 z-40 bg-popover text-popover-foreground border border-border rounded-lg shadow-md text-[12px]"
     >
       <div className="flex items-center gap-2 px-2.5 py-1.5 bg-accent text-foreground border-b border-border font-semibold text-[11px] uppercase">
-        <UserRound size={13} strokeWidth={1.75} /> {' '}{t("Cuentas de Claude")}
+        <UserRound size={13} strokeWidth={1.75} /> {' '}{title}
         <button type="button" onClick={refreshUsage} disabled={!loaded || Object.values(usageBusy).some(Boolean)} title={t('Actualizar uso de las cuentas')} aria-label={t('Actualizar uso de las cuentas')} className="ml-auto h-6 w-6 inline-flex items-center justify-center rounded-md hover:bg-black/10 disabled:opacity-40 cursor-pointer">
           <RefreshCw size={12} className={Object.values(usageBusy).some(Boolean) ? 'animate-spin' : ''} />
         </button>
@@ -189,7 +194,7 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
       </div>
 
       <ul className="max-h-[50vh] overflow-y-auto">
-        {!loaded && <li className="p-3"><LoadingSkeleton label={t("Cargando cuentas de Claude")} /></li>}
+        {!loaded && <li className="p-3"><LoadingSkeleton label={isClaude ? t("Cargando cuentas de Claude") : isCodex ? t("Cargando cuentas de Codex") : t("Cargando cuentas de Antigravity")} /></li>}
         {accounts.map((a) => {
           const st = statuses[a.id];
           const current = a.id === currentId;
@@ -206,7 +211,11 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
                 <div className="flex-1 min-w-0 flex flex-col gap-1.5" role="alertdialog" aria-label={t("Cerrar la sesión de {0}", [a.name])}>
                   <span className="text-[11.5px] font-medium leading-snug">
                     {a.isDefault
-                      ? t("¿Cerrar la sesión de {0}? Claude Code quedará sin sesión en todo tu PC (terminal y VS Code incluidos).", [a.name])
+                      ? isClaude
+                        ? t("¿Cerrar la sesión de {0}? Claude Code quedará sin sesión en todo tu PC (terminal y VS Code incluidos).", [a.name])
+                        : isCodex
+                          ? t("¿Cerrar la sesión de {0}? Codex quedará sin sesión en todo tu PC (terminal incluida).", [a.name])
+                          : t("¿Cerrar la sesión de {0}? Antigravity quedará sin sesión en todo tu PC (terminal incluida).", [a.name])
                       : t("¿Cerrar la sesión de {0}? La cuenta queda en la lista para volver a entrar.", [a.name])}
                   </span>
                   <span className="flex gap-1.5">
@@ -346,7 +355,7 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
         >
           <Plus size={13} strokeWidth={1.75} /> {' '}{t("Agregar otra cuenta")}</button>
       )}
-      <label className="flex items-start gap-2 px-2.5 py-1.5 text-[11px] font-medium cursor-pointer select-none border-t border-border/10 dark:border-white/10">
+      {isClaude && <label className="flex items-start gap-2 px-2.5 py-1.5 text-[11px] font-medium cursor-pointer select-none border-t border-border/10 dark:border-white/10">
         <input
           type="checkbox"
           checked={autoSwitch}
@@ -360,9 +369,13 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
           {t("Cambiar de cuenta automáticamente al llegar al límite")}
           <span className="block text-[10px] font-normal opacity-60">{t("Sigue con la cuenta con sesión iniciada que tenga más cuota libre.")}</span>
         </span>
-      </label>
+      </label>}
       <p className="px-2.5 pb-2 text-[10px] opacity-60 leading-snug">
-        {t("Cada cuenta inicia sesión una vez con Claude Code. Al cambiar, la conversación sigue con la otra cuenta. yanote no ve tus credenciales.")}</p>
+        {isClaude
+          ? t("Cada cuenta inicia sesión una vez con Claude Code. Al cambiar, la conversación sigue con la otra cuenta. yanote no ve tus credenciales.")
+          : isCodex
+            ? t("Cada cuenta inicia sesión una vez con Codex (tu cuenta de ChatGPT). Al cambiar, la conversación sigue con la otra cuenta. yanote no ve tus credenciales.")
+            : t("Antigravity tiene una sola sesión de Google en todo el PC: al cambiar de cuenta, yanote cambia esa sesión (también para agy en la terminal) y guarda la otra en el Administrador de credenciales de Windows. Cierra los otros chats de Antigravity antes de cambiar.")}</p>
     </div>
   );
 };

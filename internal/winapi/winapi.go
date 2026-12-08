@@ -9,6 +9,7 @@ import (
 	"html"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"syscall"
 	"unicode/utf16"
@@ -153,16 +154,24 @@ func RegisterUserEntries(exe, iconPath string) {
 	set(`Software\Classes\`+Protocol+`\shell\open\command`, map[string]string{"": fmt.Sprintf(`"%s" "%%1"`, exe)})
 }
 
-// FocusTabFromArg extracts the tab id of a yanote://focus-tab/<id> argument ("" otherwise).
-func FocusTabFromArg(args []string) string {
+// FocusTabFromArg reads a yanote://focus-tab/<window>/<tab id> argument: the window (slot) that
+// showed the notification and its tab. ok is false when there is none.
+func FocusTabFromArg(args []string) (slot int, tab string, ok bool) {
 	prefix := Protocol + "://focus-tab/"
 	for _, a := range args {
 		a = strings.Trim(a, `"`)
-		if strings.HasPrefix(strings.ToLower(a), prefix) {
-			return strings.TrimSuffix(a[len(prefix):], "/")
+		if !strings.HasPrefix(strings.ToLower(a), prefix) {
+			continue
 		}
+		rest := strings.TrimSuffix(a[len(prefix):], "/")
+		if win, id, found := strings.Cut(rest, "/"); found {
+			if n, err := strconv.Atoi(win); err == nil && id != "" {
+				return n, id, true
+			}
+		}
+		return 0, rest, rest != ""
 	}
-	return ""
+	return 0, "", false
 }
 
 const toastScript = `
@@ -196,10 +205,10 @@ func clip(s string, n int) string {
 }
 
 // Notify shows a Windows toast; clicking it opens yanote://focus-tab/<tabID>.
-func Notify(title, body, tabID, iconPath string) bool {
+func Notify(title, body string, slot int, tabID, iconPath string) bool {
 	launch := ""
 	if tabID != "" {
-		launch = fmt.Sprintf(` activationType="protocol" launch="%s"`, html.EscapeString(Protocol+"://focus-tab/"+tabID))
+		launch = fmt.Sprintf(` activationType="protocol" launch="%s"`, html.EscapeString(fmt.Sprintf("%s://focus-tab/%d/%s", Protocol, slot, tabID)))
 	}
 	icon := ""
 	if iconPath != "" {

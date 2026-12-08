@@ -105,3 +105,34 @@ func TestBaseDataDir(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestWindowSessionIsKeptApart(t *testing.T) {
+	dir := t.TempDir()
+	shared := Config{"notesPath": `C:\proyecto-a`}
+	file := filepath.Join(dir, "sessions", "slot-1.json")
+	s := LoadSession(file, shared)
+	if len(s["openTabs"].([]any)) != 0 || s["notesPath"] != `C:\proyecto-a` {
+		t.Fatalf("a new window starts empty in the shared folder: %v", s)
+	}
+	s = SaveSession(file, s, Config{"notesPath": `C:\proyecto-b`, "darkMode": true,
+		"openTabs": []any{map[string]any{"kind": "scratch", "content": "borrador B"}}})
+	if _, ok := s["darkMode"]; ok {
+		t.Fatal("shared settings must not go into the window session")
+	}
+	again := LoadSession(file, shared)
+	if again["notesPath"] != `C:\proyecto-b` || again["openTabs"].([]any)[0].(map[string]any)["content"] != "borrador B" {
+		t.Fatalf("window session lost: %v", again)
+	}
+	if !IsSessionKey("openTabs") || IsSessionKey("darkMode") {
+		t.Fatal("session keys")
+	}
+}
+
+func TestReadRawSeesOtherWindowsChanges(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "app-config.json")
+	os.WriteFile(file, []byte(`{"ideas":[{"id":"1","text":"de otra ventana"}]}`), 0o644)
+	merged := Save(file, ReadRaw(file, Config{}), Config{"darkMode": true})
+	if len(merged["ideas"].([]any)) != 1 || merged["darkMode"] != true {
+		t.Fatalf("%v", merged)
+	}
+}
