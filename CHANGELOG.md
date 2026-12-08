@@ -1,6 +1,6 @@
 # Cambios de yanote
 
-## Próxima versión (2.0.0)
+## v2.0.0
 
 - yanote ya no usa Electron: el programa está escrito en Go con Wails (WebView2). El portable pasa de más de 150 MB a unos 17 MB y usa mucha menos memoria.
 - El instalador es solo para tu usuario y nunca pide permisos de administrador. Al actualizar desde la 1.x quita la versión anterior y conserva tus notas y ajustes.
