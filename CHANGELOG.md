@@ -1,5 +1,12 @@
 # Cambios de yanote
 
+## v2.2.0
+
+- Codex muestra el uso de cada cuenta (últimas 5 horas y semana), igual que Claude.
+- Aviso «Mismo correo que…» cuando dos cuentas iniciaron sesión con el mismo correo y comparten cuota.
+- Agregar una cuenta crea solo una aunque pulses varias veces; antes se abrían varios inicios de sesión y uno podía guardarse en la cuenta equivocada.
+- Con varias ventanas abiertas, las cuentas agregadas o quitadas en una ya no se pierden en la otra.
+
 ## v2.1.1
 
 - Antigravity: ya puedes iniciar sesión con una segunda cuenta desde el mismo chat (antes avisaba de otro chat abierto y no dejaba continuar).
