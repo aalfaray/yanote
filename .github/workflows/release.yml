@@ -68,7 +68,6 @@ jobs:
           V="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
             --title "yanote $GITHUB_REF_NAME" --notes-file notes.md \
-            "dist-electron/yanote-Setup-$V.exe" \
-            "dist-electron/yanote-Setup-$V.exe.blockmap" \
-            "dist-electron/yanote-Portable-$V.exe" \
-            dist-electron/latest.yml
+            "dist-go/yanote-Setup-$V.exe" \
+            "dist-go/yanote-Portable-$V.exe" \
+            dist-go/latest.yml
