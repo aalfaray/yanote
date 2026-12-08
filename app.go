@@ -70,6 +70,7 @@ type App struct {
 	// agyAccounts: several Google sign-ins for Antigravity, swapped in Credential Manager
 	agyAccounts *agy.Accounts
 	accUsage    *claude.AccountUsage
+	codexUsage  *codex.AccountUsage
 	codex       *codex.Service
 	agy         *agy.Service
 	agyUsage    *agy.UsageService
@@ -119,10 +120,14 @@ func NewApp(dataDir string, logService *logsvc.Service, mobileBundle fs.FS, icon
 		GetSystemLanguages: winapi.PreferredLanguages,
 	}
 	save := func(p map[string]any) { a.updateConfig(p) }
-	a.accounts = claude.NewAccounts(a.config, save, filepath.Join(dataDir, "claude-accounts"), envpath.Current, claude.ExecutableNow)
-	a.codexAccounts = codex.NewAccounts(a.config, save, filepath.Join(dataDir, "codex-accounts"), envpath.Current)
-	a.agyAccounts = agy.NewAccounts(a.config, save, filepath.Join(dataDir, "agy-accounts"))
+	// Accounts are shared by every window (each its own process): read them from disk, not from
+	// this window's copy, or an account added in another window is missing here and lost on save
+	accountsCfg := func() map[string]any { return config.ReadRaw(a.configFile, a.config()) }
+	a.accounts = claude.NewAccounts(accountsCfg, save, filepath.Join(dataDir, "claude-accounts"), envpath.Current, claude.ExecutableNow)
+	a.codexAccounts = codex.NewAccounts(accountsCfg, save, filepath.Join(dataDir, "codex-accounts"), envpath.Current)
+	a.agyAccounts = agy.NewAccounts(accountsCfg, save, filepath.Join(dataDir, "agy-accounts"))
 	a.accUsage = claude.NewAccountUsage(a.accounts)
+	a.codexUsage = codex.NewAccountUsage(a.codexAccounts)
 	a.exporter = &export.Service{
 		Translate:  func(s string) string { return a.lang.T(s) },
 		Dialog:     a.saveDialog,
@@ -236,6 +241,7 @@ func (a *App) shutdown(ctx context.Context) {
 	a.terms.KillAll()
 	a.chats.StopAll()
 	a.accUsage.StopAll()
+	a.codexUsage.StopAll()
 	a.agy.StopAll()
 	a.codex.StopAll()
 	a.watcher.UnwatchAll()

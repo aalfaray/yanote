@@ -363,7 +363,12 @@ func (a *App) register() {
 	// --- Codex accounts (same shape as claudeAccounts:*) ---
 	r.Handle("codexAccounts:list", func(ipc.Args) (any, error) { return a.codexAccounts.List(), nil })
 	r.Handle("codexAccounts:status", func(args ipc.Args) (any, error) { return a.codexAccounts.Status(args.Str(0)), nil })
-	r.Handle("codexAccounts:logout", func(args ipc.Args) (any, error) { return a.codexAccounts.Logout(args.Str(0)), nil })
+	r.Handle("codexAccounts:usage", func(args ipc.Args) (any, error) { return a.codexUsage.Usage(args.Str(0), args.Bool(1)), nil })
+	r.Handle("codexAccounts:logout", func(args ipc.Args) (any, error) {
+		res := a.codexAccounts.Logout(args.Str(0))
+		a.codexUsage.Invalidate(args.Str(0))
+		return res, nil
+	})
 	r.Handle("codexAccounts:add", func(args ipc.Args) (any, error) {
 		acc, err := a.codexAccounts.Add(args.Str(0))
 		if err != nil {
@@ -372,9 +377,13 @@ func (a *App) register() {
 		return acc, nil
 	})
 	r.Handle("codexAccounts:rename", func(args ipc.Args) (any, error) { return a.codexAccounts.Rename(args.Str(0), args.Str(1)), nil })
-	r.Handle("codexAccounts:remove", func(args ipc.Args) (any, error) { return a.codexAccounts.Remove(args.Str(0)), nil })
+	r.Handle("codexAccounts:remove", func(args ipc.Args) (any, error) {
+		a.codexUsage.Invalidate(args.Str(0))
+		return a.codexAccounts.Remove(args.Str(0)), nil
+	})
 	r.Handle("codexAccounts:setActive", func(args ipc.Args) (any, error) { return a.codexAccounts.SetActive(args.Str(0)), nil })
 	r.Handle("codexAccounts:loginCommand", func(args ipc.Args) (any, error) {
+		a.codexUsage.Invalidate(args.Str(0))
 		if c := a.codexAccounts.LoginCommand(args.Str(0)); c != nil {
 			return *c, nil
 		}

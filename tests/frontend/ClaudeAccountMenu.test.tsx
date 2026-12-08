@@ -53,6 +53,35 @@ describe('ClaudeAccountMenu', () => {
     expect(api.add).toHaveBeenCalledWith('Personal');
   });
 
+  it('creates only one account when Agregar is pressed several times quickly', async () => {
+    let finish: (v: any) => void = () => {};
+    api.add = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    const props = renderMenu();
+    fireEvent.click(await screen.findByText('Agregar otra cuenta'));
+    const submit = screen.getByRole('button', { name: 'Agregar' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    fireEvent.submit(submit.closest('form')!);
+    expect(api.add).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Agregando…' })).toBeDisabled();
+    await act(async () => finish({ id: 'acc-c', name: 'Cuenta 3', configDir: 'C:\\d\\acc-c', isDefault: false }));
+    await waitFor(() => expect(props.onLogin).toHaveBeenCalledTimes(1));
+  });
+
+  it('warns when two accounts are signed in with the same email', async () => {
+    api.status = vi.fn(async () => ({ success: true, loggedIn: true, email: 'Yo@Ejemplo.com', plan: 'pro' }));
+    renderMenu();
+    expect(await screen.findByTestId('account-duplicate-acc-b')).toHaveTextContent('Mismo correo que Principal');
+    expect(screen.getByTestId('account-duplicate-default')).toHaveTextContent('Mismo correo que Trabajo');
+  });
+
+  it('shows no duplicate warning for different emails', async () => {
+    api.status = vi.fn(async (id: string) => ({ success: true, loggedIn: true, email: `${id}@ejemplo.com` }));
+    renderMenu();
+    await screen.findByText('acc-b@ejemplo.com');
+    expect(screen.queryByTestId('account-duplicate-acc-b')).not.toBeInTheDocument();
+  });
+
   it('removes an extra account only after confirming; the main one cannot be removed', async () => {
     renderMenu();
     await screen.findByText('Sin iniciar sesión');

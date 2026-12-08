@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"yanote/internal/envpath"
@@ -53,6 +54,9 @@ type Registry struct {
 	SharedItems []string
 	GetConfig   func() map[string]any
 	SaveConfig  func(partial map[string]any)
+
+	// mu serializes read-modify-write of the list: two quick adds must not drop each other
+	mu sync.Mutex
 }
 
 func truncate(s string, n int) string {
@@ -154,6 +158,8 @@ func (r *Registry) EnvFor(id string, base envpath.Env) envpath.Env {
 
 // Add creates a new account folder, with the main account's shared settings copied in.
 func (r *Registry) Add(name string) (*Account, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	id := "acc-" + strconv.FormatInt(time.Now().UnixMilli(), 36) + strconv.FormatInt(rand.Int63n(1679616), 36)
 	dir := filepath.Join(r.Root, id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -181,6 +187,8 @@ func (r *Registry) Add(name string) (*Account, error) {
 
 // Rename renames an added account (the main one keeps its name).
 func (r *Registry) Rename(id, name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if id == DefaultID || strings.TrimSpace(name) == "" {
 		return false
 	}
@@ -196,6 +204,8 @@ func (r *Registry) Rename(id, name string) bool {
 
 // Remove forgets an account and deletes its folder (only folders yanote created).
 func (r *Registry) Remove(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	var gone *Account
 	rest := []Account{}
 	for _, a := range r.Extras() {

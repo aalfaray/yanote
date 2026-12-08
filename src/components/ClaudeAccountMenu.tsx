@@ -8,7 +8,7 @@ import { UsageWindowMeter } from './ClaudeUsageMeter';
 import { describeWindow } from '../lib/claudeUsage';
 import { loadChatPrefs, saveChatPrefs } from '../lib/claudeChatPrefs';
 
-const PLAN_LABEL: Record<string, string> = { pro: 'Pro', max: 'Max', team: 'Team', enterprise: 'Enterprise', free: 'Free' };
+const PLAN_LABEL: Record<string, string> = { pro: 'Pro', max: 'Max', plus: 'Plus', team: 'Team', enterprise: 'Enterprise', free: 'Free' };
 
 export function describeAccountStatus(status: ClaudeAccountStatus | undefined): string {
   if (!status) return t('Comprobando…');
@@ -47,6 +47,9 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
   const [statuses, setStatuses] = useState<Record<string, ClaudeAccountStatus>>({});
   const [adding, setAdding] = useState(false);
+  // One account per submit: repeated clicks/Enter used to create a burst of accounts and sign-ins
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const [newName, setNewName] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState<string | null>(null);
@@ -131,13 +134,31 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
   }, [onClose]);
 
   const addAccount = async () => {
-    if (!api) return;
-    const account = await api.add(newName);
-    setAdding(false);
-    setNewName('');
-    await load();
-    // A new account has no sign-in yet: start it right away
-    onLogin(account);
+    if (!api || creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
+    try {
+      const account = await api.add(newName);
+      setAdding(false);
+      setNewName('');
+      await load();
+      // A new account has no sign-in yet: start it right away
+      onLogin(account);
+    } catch (err) {
+      logError('ClaudeAccountMenu.addAccount', err);
+      setError(t("No se pudo agregar la cuenta"));
+    } finally {
+      creatingRef.current = false;
+      setCreating(false);
+    }
+  };
+
+  // Two accounts signed in with the same email are the same account (and the same quota)
+  const sameAs = (id: string): string | null => {
+    const email = statuses[id]?.loggedIn ? statuses[id]?.email?.trim().toLowerCase() : '';
+    if (!email) return null;
+    const twin = accounts.find((o) => o.id !== id && statuses[o.id]?.loggedIn && statuses[o.id]?.email?.trim().toLowerCase() === email);
+    return twin ? twin.name : null;
   };
 
   /** Claude Code's own sign-out for that account, then its row shows "Sin iniciar sesión". */
@@ -200,6 +221,7 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
           const current = a.id === currentId;
           const loggedIn = Boolean(st?.success && st.loggedIn);
           const usage = usages[a.id];
+          const twin = loggedIn ? sameAs(a.id) : null;
           const exhausted = usage?.success && [usage.fiveHour, usage.weekly].some((win) => win && win.percent >= 100 && (!win.resetsAt || Date.parse(win.resetsAt) > Date.now() || Number.isNaN(Date.parse(win.resetsAt))));
           const usageTitle = [
             usage?.fiveHour && describeWindow(t('Últimas 5 horas'), usage.fiveHour),
@@ -255,6 +277,9 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
                   <span className={`block text-[10.5px] truncate ${st?.success && !st.loggedIn ? 'text-destructive font-medium' : 'opacity-60'}`}>
                     {st ? describeAccountStatus(st) : <LoadingSkeleton label={t("Comprobando cuenta {0}", [a.name])} variant="line" />}
                   </span>
+                  {twin && <span data-testid={`account-duplicate-${a.id}`} className="block text-[10.5px] font-medium text-warning truncate" title={t("Esta cuenta inició sesión con el mismo correo que {0}: comparten la misma cuota. Cierra su sesión y vuelve a entrar con otro correo.", [twin])}>
+                    {t("Mismo correo que {0}", [twin])}
+                  </span>}
                   {loggedIn && <span data-testid={`account-usage-${a.id}`} aria-busy={Boolean(usageBusy[a.id])} title={usageTitle || usage?.error} className="block mt-1 text-[10px]">
                     {!usage ? <LoadingSkeleton label={t('Cargando uso de {0}', [a.name])} variant="usage" />
                       : usage.success && usage.available && (usage.fiveHour || usage.weekly) ? <>
@@ -344,8 +369,8 @@ export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId,
             aria-label={t("Nombre de la cuenta")}
             className="flex-1 min-w-0 h-7 px-2 text-[12px] border border-border rounded-md bg-card outline-none"
           />
-          <button type="submit" className="shrink-0 h-7 px-2 text-[11px] font-semibold bg-accent text-foreground border border-border rounded-md cursor-pointer">
-            {t("Agregar")}</button>
+          <button type="submit" disabled={creating} aria-busy={creating} className="shrink-0 h-7 px-2 text-[11px] font-semibold bg-accent text-foreground border border-border rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-default">
+            {creating ? t("Agregando…") : t("Agregar")}</button>
         </form>
       ) : (
         <button

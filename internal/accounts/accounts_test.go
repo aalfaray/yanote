@@ -3,7 +3,9 @@ package accounts
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"yanote/internal/envpath"
 )
@@ -58,5 +60,47 @@ func TestRegistryLifecycle(t *testing.T) {
 	r.Remove("x1")
 	if _, err := os.Stat(outside); err != nil {
 		t.Fatal("deleted a folder outside the accounts root")
+	}
+}
+
+// Quick repeated adds (double click, Enter held) must all be kept: none may overwrite another.
+func TestRegistryConcurrentAddsKeepEveryAccount(t *testing.T) {
+	var mu sync.Mutex
+	cfg := map[string]any{}
+	r := &Registry{
+		ListKey: "claudeAccounts", ActiveKey: "activeClaudeAccount", Root: t.TempDir(), EnvVar: "CLAUDE_CONFIG_DIR",
+		DefaultDir: func() string { return t.TempDir() },
+		GetConfig: func() map[string]any {
+			mu.Lock()
+			defer mu.Unlock()
+			out := map[string]any{}
+			for k, v := range cfg {
+				out[k] = v
+			}
+			// The real list comes from disk: give other adds time to slip in
+			time.Sleep(2 * time.Millisecond)
+			return out
+		},
+		SaveConfig: func(p map[string]any) {
+			mu.Lock()
+			defer mu.Unlock()
+			for k, v := range p {
+				cfg[k] = v
+			}
+		},
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := r.Add(""); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := len(r.Extras()); n != 12 {
+		t.Fatalf("expected 12 accounts kept, got %d", n)
 	}
 }

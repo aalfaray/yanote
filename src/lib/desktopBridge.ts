@@ -224,6 +224,7 @@ function createApi(): DesktopAPI {
     codexAccounts: {
       list: () => invoke('codexAccounts:list'),
       status: (id) => invoke('codexAccounts:status', id),
+      usage: (id, force) => invoke('codexAccounts:usage', id, force),
       logout: (id) => invoke('codexAccounts:logout', id),
       add: (name) => invoke('codexAccounts:add', name),
       rename: (id, name) => invoke('codexAccounts:rename', id, name),
