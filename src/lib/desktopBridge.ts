@@ -253,7 +253,7 @@ function createApi(): DesktopAPI {
       rename: (id, name) => invoke('agyAccounts:rename', id, name),
       remove: (id) => invoke('agyAccounts:remove', id),
       setActive: (id) => invoke('agyAccounts:setActive', id),
-      loginCommand: (id) => invoke('agyAccounts:loginCommand', id),
+      loginCommand: (id, tabId) => invoke('agyAccounts:loginCommand', id, tabId),
       copySession: (sessionId, fromId, toId) => invoke('agyAccounts:copySession', sessionId, fromId, toId),
     },
     onAgyEvent: (callback) => on('agy:event', callback),

@@ -377,9 +377,10 @@ export const App: React.FC = () => {
   };
 
   /** Antigravity's own Google sign-in for that account (yanote first puts that account in place) */
-  const handleAgyLogin = async (account: { id: string; name: string }, cwd?: string) => {
+  const handleAgyLogin = async (account: { id: string; name: string }, cwd?: string, tabId?: string) => {
     try {
-      const command = await window.yanoteAPI?.agyAccounts?.loginCommand(account.id);
+      // The chat asking moves to that account itself: it isn't "another open chat"
+      const command = await window.yanoteAPI?.agyAccounts?.loginCommand(account.id, tabId);
       const title = account.id === 'default' ? t("Iniciar sesión en Antigravity") : t("Iniciar sesión en Antigravity: {0}", [account.name]);
       if (command) handleNewTerminal('powershell', { title, initialCommand: command, cwd });
     } catch (err) {
@@ -1071,7 +1072,7 @@ export const App: React.FC = () => {
               cwd={t.cwd}
               isActive={t.id === activeTab?.id}
               provider={t.provider ?? 'claude'}
-              onLogin={(a) => void (t.provider === 'codex' ? handleCodexLogin(a, t.cwd) : t.provider === 'antigravity' ? handleAgyLogin(a, t.cwd) : handleClaudeLogin(a))}
+              onLogin={(a) => void (t.provider === 'codex' ? handleCodexLogin(a, t.cwd) : t.provider === 'antigravity' ? handleAgyLogin(a, t.cwd, t.id) : handleClaudeLogin(a))}
               accountId={t.accountId}
               initialDraft={t.initialDraft}
               pins={t.chatPins}

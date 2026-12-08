@@ -552,5 +552,6 @@
   "¿Cerrar la sesión de {0}? Antigravity quedará sin sesión en todo tu PC (terminal incluida).": "Sign {0} out? Antigravity will be signed out on the whole PC (terminal included).",
   "Antigravity tiene una sola sesión de Google en todo el PC: al cambiar de cuenta, yanote cambia esa sesión (también para agy en la terminal) y guarda la otra en el Administrador de credenciales de Windows. Cierra los otros chats de Antigravity antes de cambiar.": "Antigravity has a single Google sign-in for the whole PC: switching accounts swaps that sign-in (for agy in the terminal too) and keeps the other one in Windows Credential Manager. Close the other Antigravity chats before switching.",
   "Iniciar sesión en Antigravity": "Sign in to Antigravity",
-  "Iniciar sesión en Antigravity: {0}": "Sign in to Antigravity: {0}"
+  "Iniciar sesión en Antigravity: {0}": "Sign in to Antigravity: {0}",
+  "Se abrió una terminal con el inicio de sesión de Google para la cuenta {0}. Cuando termines, vuelve aquí y pulsa «Ya inicié sesión, reintentar».": "A terminal opened with Google's sign-in for the {0} account. When you finish, come back here and press \"I signed in, retry\"."
 }

@@ -85,4 +85,28 @@ describe('Antigravity session lifecycle', () => {
     // Auto-switch on usage limits is Claude-only
     expect(screen.queryByText(/Cambiar de cuenta automáticamente/)).not.toBeInTheDocument();
   });
+
+  it('signs in a second Antigravity account from the chat itself: the chat moves to it and waits', async () => {
+    api.agyAccounts = {
+      list: vi.fn().mockResolvedValue({ accounts: [{ id: 'default', name: 'Principal', configDir: null, isDefault: true }, { id: 'acc-s', name: 'secundaria', configDir: 'x', isDefault: false }], activeId: 'default' }),
+      status: vi.fn().mockImplementation(async (id: string) => ({ success: true, loggedIn: id === 'default', method: 'google' })),
+      copySession: vi.fn().mockResolvedValue({ success: true, copied: false }),
+      setActive: vi.fn().mockResolvedValue(true),
+      add: vi.fn(), rename: vi.fn(), remove: vi.fn(), logout: vi.fn(), loginCommand: vi.fn(),
+    };
+    const onLogin = vi.fn();
+    render(<ClaudeChatView tabId="g2" provider="antigravity" isActive onLogin={onLogin} />);
+    await waitFor(() => expect(api.agyStart).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'default' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cuenta de Antigravity: Principal' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Entrar/ }));
+    await waitFor(() => expect(onLogin).toHaveBeenCalledWith(expect.objectContaining({ id: 'acc-s' })));
+    expect(api.agyAccounts.setActive).toHaveBeenCalledWith('acc-s');
+    await waitFor(() => expect(api.agyStart).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'acc-s' })));
+    // The chat waits for the sign-in instead of showing a start error
+    const card = await screen.findByRole('alert');
+    expect(card).toHaveTextContent('Iniciar sesión en Antigravity');
+    expect(card).toHaveTextContent('secundaria');
+    fireEvent.click(screen.getByRole('button', { name: /Ya inicié sesión, reintentar/ }));
+    await waitFor(() => expect(api.agyStart).toHaveBeenCalledTimes(3));
+  });
 });

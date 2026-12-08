@@ -505,6 +505,8 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const stickRef = useRef(true);
   const sessionIdRef = useRef<string | undefined>(resumeSessionId);
   const titledRef = useRef(false);
+  // Antigravity: a sign-in is going on in a terminal; the chat waits with the sign-in card
+  const awaitingLoginRef = useRef(false);
   const executableRef = useRef<string | undefined>(undefined);
   // Which executable this chat runs, for the file explorer's agent list
   // Folder the backend started the agent in (shown before the agent reports its own)
@@ -575,7 +577,11 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
         executableRef.current = res.executable;
         setLaunch({ executable: res.executable, source: res.source });
         if (res.cwd) setStartCwd(res.cwd);
-        if (!res.success) {
+        if (awaitingLoginRef.current) {
+          // Expected while the new account isn't signed in yet: keep showing the sign-in card
+          pendingResendRef.current = null;
+          dispatch({ type: 'auth_required' });
+        } else if (!res.success) {
           pendingResendRef.current = null;
           dispatch({ type: 'event', event: { id: tabId, type: 'error', error: t("No se pudo iniciar {0}: {1}", [agentName, res.error]) } });
         } else {
@@ -854,6 +860,26 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
       setImages((current) => current.length ? current : images);
     }
   }, [draft, images, backend, tabId, starting, state.ended, isClaude, provider, onLogin, accountId, accountName, setDraft, resetDraft, resumeSessionId, onTopic]);
+
+  /**
+   * Antigravity signs in once per PC: this chat moves to that account (its sign-in is put in
+   * place), a terminal runs Google's sign-in, and the chat waits until the user retries.
+   */
+  const loginAntigravity = async (account: { id: string; name: string }) => {
+    try {
+      awaitingLoginRef.current = true;
+      if (account.id !== accountRef.current) await switchAccount(account);
+      dispatch({ type: 'auth_required' });
+      onLogin?.(account);
+    } catch (err) {
+      awaitingLoginRef.current = false;
+      logError('ClaudeChatView.loginAntigravity', err, { accountId: account.id });
+    }
+  };
+  const login = (account: { id: string; name: string }) => {
+    if (provider === 'antigravity') void loginAntigravity(account);
+    else onLogin?.(account);
+  };
 
   const openWorkingFolder = async () => {
     try {
@@ -1174,7 +1200,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
           onSwitch={(a) => void switchAccount(a)}
           onLogin={(a) => {
             setAccountMenuOpen(false);
-            onLogin?.(a);
+            login(a);
           }}
         />
       )}
@@ -1282,11 +1308,11 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
           {state.authRequired && (
             <div className={`${card} p-3 space-y-2 bg-muted`} role="alert">
               <div className="flex items-center gap-1.5 text-[13px] font-semibold">
-                <ShieldCheck size={15} strokeWidth={1.75} /> {' '}{provider === 'codex' ? t("Iniciar sesión en Codex") : t("Inicia sesión en Claude")}</div>
+                <ShieldCheck size={15} strokeWidth={1.75} /> {' '}{provider === 'codex' ? t("Iniciar sesión en Codex") : provider === 'antigravity' ? t("Iniciar sesión en Antigravity") : t("Inicia sesión en Claude")}</div>
               <p className="text-[12px] opacity-80">
-                {provider === 'codex' ? t("Inicia sesión con tu cuenta de ChatGPT mediante el acceso oficial de Codex. Después vuelve a este chat y pulsa reintentar.") : t("El chat usa Claude Code con tu propia cuenta: tu suscripción de Claude o una API key de Anthropic. Se abrirá una terminal con el inicio de sesión oficial de Claude Code, que continúa en tu navegador. yanote no ve tus credenciales.")}</p>
+                {provider === 'antigravity' ? t("Se abrió una terminal con el inicio de sesión de Google para la cuenta {0}. Cuando termines, vuelve aquí y pulsa «Ya inicié sesión, reintentar».", [accountName]) : provider === 'codex' ? t("Inicia sesión con tu cuenta de ChatGPT mediante el acceso oficial de Codex. Después vuelve a este chat y pulsa reintentar.") : t("El chat usa Claude Code con tu propia cuenta: tu suscripción de Claude o una API key de Anthropic. Se abrirá una terminal con el inicio de sesión oficial de Claude Code, que continúa en tu navegador. yanote no ve tus credenciales.")}</p>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => onLogin?.({ id: accountId, name: accountName })} className={`${btn} h-7 px-2.5 bg-accent text-foreground`}>
+                <button type="button" onClick={() => login({ id: accountId, name: accountName })} className={`${btn} h-7 px-2.5 bg-accent text-foreground`}>
                   {t("Iniciar sesión")}{accountId !== 'default' ? ` (${accountName})` : ''}
                 </button>
                 {hasAccounts && (
@@ -1297,7 +1323,9 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
                   type="button"
                   onClick={() => {
                     // A session that never authenticated has nothing to resume: start a fresh one
-                    sessionIdRef.current = undefined;
+                    // (Antigravity keeps its conversation: only its sign-in changed)
+                    if (provider !== 'antigravity') sessionIdRef.current = undefined;
+                    awaitingLoginRef.current = false;
                     dispatch({ type: 'auth_retry' });
                     setRestartKey((k) => k + 1);
                   }}

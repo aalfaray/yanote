@@ -226,7 +226,8 @@ export interface AgentAccountsApi {
     remove: (id: string) => Promise<boolean>;
     setActive: (id: string) => Promise<boolean>;
     /** PowerShell line running Claude Code's own `auth login` for that account */
-    loginCommand: (id: string) => Promise<string | null>;
+    /** `tabId`: the chat asking (Antigravity doesn't count it as another open chat) */
+    loginCommand: (id: string, tabId?: string) => Promise<string | null>;
     /** Copies a conversation so another account can resume it */
     copySession: (sessionId: string, fromId: string, toId: string) => Promise<{ success: boolean; copied?: boolean; error?: string }>;
 }

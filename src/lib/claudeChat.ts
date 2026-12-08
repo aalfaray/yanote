@@ -361,6 +361,8 @@ export type ChatAction =
   | { type: 'notice'; text: string; tone: 'info' | 'error' }
   | { type: 'local_permission_mode'; mode: string }
   | { type: 'auth_retry' }
+  /** The chat waits for a sign-in the user is doing in a terminal (shows the sign-in card) */
+  | { type: 'auth_required' }
   | { type: 'dismiss'; id: string }
   /** Earlier messages of a resumed conversation (read from its transcript), shown above the new ones */
   | { type: 'history'; messages: Record<string, unknown>[] }
@@ -386,6 +388,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, permissionMode: action.mode };
     case 'auth_retry':
       return { ...state, authRequired: false, rateLimited: false, running: false, ended: false };
+    case 'auth_required':
+      return { ...state, authRequired: true, running: false };
     case 'permission_resolved':
       return updateItem(state, action.requestId, (i) => (i.kind === 'permission' ? { ...i, status: action.allowed ? 'allowed' : 'denied' } : i));
     case 'event': {

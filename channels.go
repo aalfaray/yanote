@@ -425,7 +425,8 @@ func (a *App) register() {
 	r.Handle("agyAccounts:remove", func(args ipc.Args) (any, error) { return a.agyAccounts.Remove(args.Str(0)), nil })
 	r.Handle("agyAccounts:setActive", func(args ipc.Args) (any, error) { return a.agyAccounts.SetActive(args.Str(0)), nil })
 	r.Handle("agyAccounts:loginCommand", func(args ipc.Args) (any, error) {
-		return a.agyAccounts.LoginCommand(args.Str(0), a.agy.RunningAccounts(""))
+		// args[1]: the chat asking, which moves to that account itself
+		return a.agyAccounts.LoginCommand(args.Str(0), a.agy.RunningAccounts(args.Str(1)))
 	})
 	r.Handle("agyAccounts:copySession", func(args ipc.Args) (any, error) {
 		return a.agyAccounts.CopySession(args.Str(0), args.Str(1), args.Str(2)), nil
