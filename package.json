@@ -1,7 +1,7 @@
 {
   "name": "yanote",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "yanote: editor de notas Markdown con pestañas, terminal y chat con Claude Code (Go + Wails)",
   "type": "module",
   "scripts": {

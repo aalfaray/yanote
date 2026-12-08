@@ -1,5 +1,13 @@
 # Cambios de yanote
 
+## v2.1.0
+
+- Varias ventanas a la vez, una por proyecto: cada una guarda sus pestañas, borradores y carpeta de trabajo. Nueva opción «Nueva ventana» en el botón +.
+- Varias cuentas también en Codex y en Antigravity, con el mismo menú que Claude. Al cambiar de cuenta, la conversación sigue.
+- Antigravity estrena «Acceso total»: trabaja sin pedir ningún permiso.
+- La ruta del proyecto aparece en los chats de Claude, Codex y Antigravity; al pulsarla se abre esa carpeta.
+- Los menús desplegables se abren en su sitio, sin el efecto raro desde la esquina.
+
 ## v2.0.0
 
 - yanote ya no usa Electron: el programa está escrito en Go con Wails (WebView2). El portable pasa de más de 150 MB a unos 17 MB y usa mucha menos memoria.

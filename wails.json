@@ -14,7 +14,7 @@
   "info": {
     "companyName": "aalfaray",
     "productName": "yanote",
-    "productVersion": "2.0.0",
+    "productVersion": "2.1.0",
     "copyright": "MIT",
     "comments": "yanote: editor de notas Markdown con pestañas, terminal y chat con Claude Code"
   }
