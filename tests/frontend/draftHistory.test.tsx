@@ -24,8 +24,8 @@ const undo = (box: HTMLElement) => fireEvent.keyDown(box, { key: 'z', ctrlKey: t
 const redo = (box: HTMLElement) => fireEvent.keyDown(box, { key: 'y', ctrlKey: true });
 
 describe('draft editing history', () => {
-  beforeEach(() => { window.electronAPI = { editCommand: vi.fn(async () => true) } as any; });
-  afterEach(() => { delete window.electronAPI; });
+  beforeEach(() => { window.yanoteAPI = { editCommand: vi.fn(async () => true) } as any; });
+  afterEach(() => { delete window.yanoteAPI; });
 
   it('undoes typing in groups, keeps the initial path and supports both redo shortcuts', () => {
     render(<Harness initial={'C:\\project\\README.md '} />);
@@ -99,7 +99,7 @@ describe('draft editing history', () => {
     fireEvent.contextMenu(box);
     fireEvent.click(screen.getByRole('menuitem', { name: /Rehacer/ }));
     expect(box).toHaveValue('draft');
-    expect(window.electronAPI!.editCommand).not.toHaveBeenCalled();
+    expect(window.yanoteAPI!.editCommand).not.toHaveBeenCalled();
     act(() => { box.dispatchEvent(new InputEvent('beforeinput', { inputType: 'historyUndo', bubbles: true, cancelable: true })); });
     expect(box).toHaveValue('');
   });
@@ -140,11 +140,11 @@ describe('draft editing history', () => {
 });
 
 describe.each(['claude', 'antigravity'] as const)('%s chat composer', (provider) => {
-  afterEach(() => { delete window.electronAPI; });
+  afterEach(() => { delete window.yanoteAPI; });
 
   it('keeps history across tab visibility changes and starts a fresh history for each sent message', async () => {
     const send = vi.fn(async () => ({ success: true }));
-    window.electronAPI = {
+    window.yanoteAPI = {
       claudeStart: vi.fn(async () => ({ success: true })), claudeStop: vi.fn(), claudeSend: send,
       onClaudeEvent: vi.fn(() => () => {}),
       agyStart: vi.fn(async () => ({ success: true })), agyStop: vi.fn(), agySend: send,

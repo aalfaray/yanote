@@ -1,14 +1,16 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * End-to-end tests on the real Electron app (`npm run test:e2e`).
+ * End-to-end tests on the real app (`npm run test:e2e`): the Go backend (a dev build, see
+ * e2e/globalSetup.ts) with its page driven from Playwright's Chromium.
  * Vite serves the renderer on its own port, so the tests never reuse another app on 5173.
  */
 export const E2E_RENDERER_PORT = 5199;
 
 export default defineConfig({
   testDir: './e2e',
-  // One Electron window at a time: the app is a single desktop window
+  globalSetup: './e2e/globalSetup.ts',
+  // One app at a time: the app is a single desktop window
   workers: 1,
   fullyParallel: false,
   timeout: 60_000,

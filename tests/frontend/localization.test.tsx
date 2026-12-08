@@ -4,7 +4,7 @@ import { App } from '../../src/App';
 import { configureLanguage, getLanguage, resolveLanguage, t } from '../../src/lib/i18n';
 import { translateEditor } from '../../src/lib/editorTranslation';
 import { pickVoice } from '../../src/hooks/useSpeech';
-import english from '../../electron/locales/en.json';
+import english from '../../src/locales/en.json';
 
 vi.mock('../../src/components/Editor', () => ({ Editor: ({ markdown }: any) => <textarea aria-label="Note content" readOnly value={markdown} /> }));
 vi.mock('../../src/components/TerminalView', () => ({ TerminalView: () => null }));
@@ -51,7 +51,7 @@ describe('Application languages', () => {
       saveAppConfig: vi.fn(async (partial) => { config = { ...config, ...partial }; return config; }),
       claudeStart: vi.fn().mockResolvedValue({ success: true }), claudeStop: vi.fn(),
     };
-    window.electronAPI = api as any;
+    window.yanoteAPI = api as any;
     const view = render(<App />);
     const composer = await screen.findByLabelText('Mensaje para Claude');
     fireEvent.change(composer, { target: { value: 'No traduzcas mi borrador' } });
@@ -74,7 +74,7 @@ describe('Application languages', () => {
   });
 
   it('uses the native OS display language on startup rather than a different browser locale', async () => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({ language: 'auto', openTabs: [] }),
       getLocaleInfo: vi.fn().mockResolvedValue({ preference: 'auto', language: 'en', systemLanguages: ['en-GB'] }),
       getNotesPath: vi.fn().mockResolvedValue('/notes'), saveAppConfig: vi.fn().mockResolvedValue({}),

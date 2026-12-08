@@ -107,8 +107,8 @@
   input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 }
 
-.titlebar-drag-region { -webkit-app-region: drag; }
-.no-drag { -webkit-app-region: no-drag; }
+.titlebar-drag-region { -webkit-app-region: drag; --wails-draggable: drag; }
+.no-drag { -webkit-app-region: no-drag; --wails-draggable: no-drag; }
 .claude-chat-scroll { user-select: text; cursor: auto; }
 .claude-chat-scroll button { user-select: none; }
 

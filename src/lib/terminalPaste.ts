@@ -1,4 +1,4 @@
-import type { ElectronAPI } from '../types/electron';
+import type { DesktopAPI } from '../types/desktop';
 import { logError, logWarn } from './logger';
 
 /**
@@ -7,7 +7,7 @@ import { logError, logWarn } from './logger';
  */
 export async function pasteFromClipboard(
   term: { paste: (data: string) => void },
-  api: Pick<ElectronAPI, 'saveClipboardImage'> | undefined
+  api: Pick<DesktopAPI, 'saveClipboardImage'> | undefined
 ): Promise<void> {
   try {
     let text = '';

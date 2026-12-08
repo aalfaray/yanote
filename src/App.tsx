@@ -10,7 +10,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { RecentFilesDrawer } from './components/RecentFilesDrawer';
 import { addRecentFile, removeRecentFile } from './lib/recentFiles';
 import { ConfirmModal } from './components/ui/ConfirmModal';
-import type { TabItem, TerminalShell, RecentFile, OpenTarget, SavedIdea, ChatProvider } from './types/electron';
+import type { TabItem, TerminalShell, RecentFile, OpenTarget, SavedIdea, ChatProvider } from './types/desktop';
 import { Save, Check, AlertCircle, FileText, FileDown } from 'lucide-react';
 import { parentDir, isMarkdownFile, baseName, notePathOf } from './lib/paths';
 import { copyText } from './lib/clipboard';
@@ -81,7 +81,7 @@ export const App: React.FC = () => {
     );
   }, [tabs, activeTabId]);
   // Set once the previous session is restored: saving before that would wipe it
-  const [sessionReady, setSessionReady] = useState(!window.electronAPI);
+  const [sessionReady, setSessionReady] = useState(!window.yanoteAPI);
   // Settings > "Avisarme cuando Claude termine" (on by default)
   const notifyClaudeRef = useRef(true);
   // Claude account new chats start with (Settings > accounts / the chat's account menu)
@@ -139,11 +139,11 @@ export const App: React.FC = () => {
 
   // Notes folder (used for new notes) & app config
   const refreshNotes = useCallback(async () => {
-    if (!window.electronAPI) return;
+    if (!window.yanoteAPI) return;
     try {
-      const dir = await window.electronAPI.getNotesPath();
+      const dir = await window.yanoteAPI.getNotesPath();
       setNotesDir(dir);
-      const config = await window.electronAPI.getAppConfig();
+      const config = await window.yanoteAPI.getAppConfig();
       notifyClaudeRef.current = config?.notifyClaude !== false;
     } catch (err) {
       logError('App.refreshNotes', err);
@@ -152,10 +152,10 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const initApp = async () => {
-      if (window.electronAPI) {
+      if (window.yanoteAPI) {
         try {
-          const config = await window.electronAPI.getAppConfig();
-          const locale = await window.electronAPI.getLocaleInfo?.().catch((err) => { logError('App.locale', err); return undefined; });
+          const config = await window.yanoteAPI.getAppConfig();
+          const locale = await window.yanoteAPI.getLocaleInfo?.().catch((err) => { logError('App.locale', err); return undefined; });
           configureLanguage(config.language || 'auto', locale?.systemLanguages);
           if (Array.isArray(config.ideas)) {
             ideasRef.current = config.ideas;
@@ -189,7 +189,7 @@ export const App: React.FC = () => {
             const id = `${t.kind === 'claude' ? 'claude' : t.kind === 'terminal' ? 'term' : 'tab'}-restored-${i}-${stamp}`;
             let tab: TabItem | null = restoreTab(t, id);
             if (!tab && (!t.kind || t.kind === 'note')) {
-              const contentRes = await withFileLoading(() => window.electronAPI!.readFile(t.path));
+              const contentRes = await withFileLoading(() => window.yanoteAPI!.readFile(t.path));
               if (contentRes.success && contentRes.content !== undefined) {
                 tab = { id, title: t.title, path: t.path, content: contentRes.content, isDirty: false, isPinned: t.isPinned };
               }
@@ -213,7 +213,7 @@ export const App: React.FC = () => {
         setSessionReady(true);
         // Launched with a folder/file ("Abrir con yanote"): open it once the notes are in place
         try {
-          const target = await window.electronAPI.takeOpenTarget?.();
+          const target = await window.yanoteAPI.takeOpenTarget?.();
           if (target) await openTargetRef.current(target);
         } catch (err) {
           logError('App.openTarget', err);
@@ -227,19 +227,19 @@ export const App: React.FC = () => {
   const savedTabs = toSavedTabs(tabs);
   const sessionKey = JSON.stringify([savedTabs, Math.max(0, tabs.findIndex((t) => t.id === activeTabId))]);
   useEffect(() => {
-    if (!sessionReady || !window.electronAPI) return;
+    if (!sessionReady || !window.yanoteAPI) return;
     const timer = setTimeout(() => {
       const [openTabs, activeTabIndex] = JSON.parse(sessionKey);
-      void window.electronAPI?.saveAppConfig({ openTabs, activeTabIndex });
+      void window.yanoteAPI?.saveAppConfig({ openTabs, activeTabIndex });
     }, 800);
     return () => clearTimeout(timer);
   }, [sessionKey, sessionReady]);
   /** Writes the session right away (on quit the debounced save may not have run yet). */
 
   const saveSession = () => {
-    if (!sessionReady || !window.electronAPI) return Promise.resolve();
+    if (!sessionReady || !window.yanoteAPI) return Promise.resolve();
     const [openTabs, activeTabIndex] = JSON.parse(sessionKey);
-    return window.electronAPI
+    return window.yanoteAPI
       .saveAppConfig({ openTabs, activeTabIndex })
       .then(() => undefined)
       .catch((err) => logError('App.saveSession', err));
@@ -251,8 +251,8 @@ export const App: React.FC = () => {
     setIsDarkMode((prev) => {
       const next = !prev;
       applyDarkClass(next);
-      if (window.electronAPI) {
-        window.electronAPI.saveAppConfig({ darkMode: next }).catch((err) => {
+      if (window.yanoteAPI) {
+        window.yanoteAPI.saveAppConfig({ darkMode: next }).catch((err) => {
           logError('App.saveDarkMode', err);
         });
       }
@@ -269,7 +269,7 @@ export const App: React.FC = () => {
     appearanceChanged.current.opacity = true;
     const next = Math.min(1, Math.max(0.3, value));
     setWindowOpacity(next);
-    window.electronAPI?.setOpacity?.(next).catch((err) => {
+    window.yanoteAPI?.setOpacity?.(next).catch((err) => {
       logError('App.setOpacity', err);
     });
   }, []);
@@ -353,14 +353,14 @@ export const App: React.FC = () => {
   /** Sign-in runs Claude Code's own `auth login` in a terminal tab: yanote never sees the credentials */
 
   const handleClaudeLogin = async (account: { id: string; name: string }) => {
-    const command = (await window.electronAPI?.claudeAccounts?.loginCommand(account.id)) || 'claude auth login';
+    const command = (await window.yanoteAPI?.claudeAccounts?.loginCommand(account.id)) || 'claude auth login';
     const title = account.id === 'default' ? t("Iniciar sesión en Claude") : t("Iniciar sesión: {0}", [account.name]);
     handleNewTerminal('powershell', { title, initialCommand: command });
   };
 
   const handleCodexLogin = async (cwd?: string) => {
     try {
-      const command = await window.electronAPI?.codexLoginCommand?.();
+      const command = await window.yanoteAPI?.codexLoginCommand?.();
       if (command) handleNewTerminal('powershell', { title: t("Iniciar sesión en Codex"), initialCommand: command, cwd });
     } catch (err) { logError('App.codexLogin', err); }
   };
@@ -378,9 +378,8 @@ export const App: React.FC = () => {
   const executeCloseTab = useCallback((id: string) => {
     setTabs((prev) => {
       const nextTabs = prev.filter((t) => t.id !== id);
-      if (activeTabIdRef.current === id && nextTabs.length > 0) {
-        setActiveTabId(nextTabs[nextTabs.length - 1].id);
-      }
+      // The last tab can be closed too: the window then shows "Ninguna nota abierta"
+      if (activeTabIdRef.current === id) setActiveTabId(nextTabs.length > 0 ? nextTabs[nextTabs.length - 1].id : '');
       return nextTabs;
     });
     setClosingTab(null);
@@ -391,7 +390,6 @@ export const App: React.FC = () => {
     const tabToClose = currentTabs.find((t) => t.id === id);
     if (!tabToClose) return;
     if (tabToClose.isPinned) return; // Pinned tabs cannot be closed without unpinning
-    if (currentTabs.length <= 1) return;
     if (tabToClose.isDirty) {
       setClosingTab(tabToClose);
       return;
@@ -446,16 +444,9 @@ export const App: React.FC = () => {
       setTabs(pinned);
       setActiveTabId(pinned[0].id);
     } else {
-      const freshId = `tab-${Date.now()}`;
-      const freshTab: TabItem = {
-        id: freshId,
-        title: 'scratch-1.md',
-        path: null,
-        content: '',
-        isDirty: false,
-      };
-      setTabs([freshTab]);
-      setActiveTabId(freshId);
+      // Everything closes: "+" opens a new tab
+      setTabs([]);
+      setActiveTabId('');
     }
     setNotification({
       type: 'info',
@@ -490,8 +481,8 @@ export const App: React.FC = () => {
   );
 
   const handleRevealInExplorer = useCallback(async (tab: TabItem) => {
-    if (window.electronAPI?.revealInExplorer) {
-      const res = await window.electronAPI.revealInExplorer(tab.path || undefined);
+    if (window.yanoteAPI?.revealInExplorer) {
+      const res = await window.yanoteAPI.revealInExplorer(tab.path || undefined);
       if (res.success) {
         setNotification({
           type: 'success',
@@ -515,16 +506,16 @@ export const App: React.FC = () => {
     explorerChanged.current = true;
     setIsExplorerOpen((prev) => {
       const next = !prev;
-      window.electronAPI?.saveAppConfig({ explorerOpen: next }).catch((err) => logError('App.saveExplorerOpen', err));
+      window.yanoteAPI?.saveAppConfig({ explorerOpen: next }).catch((err) => logError('App.saveExplorerOpen', err));
       return next;
     });
   }, []);
 
   // Width is saved once the drag settles
   useEffect(() => {
-    if (!explorerChanged.current || !window.electronAPI) return;
+    if (!explorerChanged.current || !window.yanoteAPI) return;
     const timer = setTimeout(() => {
-      window.electronAPI?.saveAppConfig({ explorerWidth }).catch((err) => logError('App.saveExplorerWidth', err));
+      window.yanoteAPI?.saveAppConfig({ explorerWidth }).catch((err) => logError('App.saveExplorerWidth', err));
     }, 500);
     return () => clearTimeout(timer);
   }, [explorerWidth]);
@@ -559,10 +550,10 @@ export const App: React.FC = () => {
     const tab = tabs.find((t) => t.id === id);
     if (!tab) return;
 
-    if (tab.path && window.electronAPI) {
+    if (tab.path && window.yanoteAPI) {
       // Rename file on disk
       const newPath = tab.path.replace(/[^\\/]+$/, newTitle);
-      const res = await window.electronAPI.renameFile(tab.path, newPath);
+      const res = await window.yanoteAPI.renameFile(tab.path, newPath);
       if (res.success) {
         setTabs((prev) =>
           prev.map((t) => (t.id === id ? { ...t, title: newTitle, path: newPath } : t))
@@ -574,7 +565,7 @@ export const App: React.FC = () => {
     // Scratchpad / terminal tab rename in memory (terminals have nothing to save)
     const isTerminal = tab.kind === 'terminal' || tab.kind === 'claude';
     setTabs((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, title: newTitle, isDirty: !isTerminal } : t))
+      prev.map((t) => (t.id === id ? { ...t, title: newTitle, isDirty: !isTerminal, customTitle: true } : t))
     );
   };
 
@@ -590,7 +581,7 @@ export const App: React.FC = () => {
     const activeTab = tabs.find((t) => t.id === activeTabId);
     if (!activeTab || activeTab.kind === 'terminal' || activeTab.kind === 'claude') return;
 
-    if (!window.electronAPI) {
+    if (!window.yanoteAPI) {
       // Browser preview fallback
       setTabs((prev) =>
         prev.map((t) => (t.id === activeTabId ? { ...t, isDirty: false } : t))
@@ -603,12 +594,12 @@ export const App: React.FC = () => {
       let targetPath = activeTab.path;
       if (!targetPath) {
         // Generate path inside notes directory
-        const baseDir = notesDir || (await window.electronAPI.getNotesPath());
+        const baseDir = notesDir || (await window.yanoteAPI.getNotesPath());
         const sep = baseDir.includes('\\') ? '\\' : '/';
         targetPath = `${baseDir}${sep}${activeTab.title}`;
       }
 
-      const res = await window.electronAPI.writeFile(targetPath, activeTab.content);
+      const res = await window.yanoteAPI.writeFile(targetPath, activeTab.content);
       if (res.success) {
         setTabs((prev) =>
           prev.map((t) =>
@@ -636,7 +627,7 @@ export const App: React.FC = () => {
   // Export a note to PDF (rendered Markdown, A4), then open it so the user sees the result
   const handleExportPdf = useCallback(async (tab: TabItem) => {
     if (tab.kind === 'terminal' || tab.kind === 'claude') return;
-    if (!window.electronAPI?.exportPdf) {
+    if (!window.yanoteAPI?.exportPdf) {
       setNotification({ type: 'info', text: t("Exportar a PDF solo está disponible en la app de escritorio") });
       return;
     }
@@ -644,10 +635,10 @@ export const App: React.FC = () => {
       const { markdownToPrintHtml } = await import('./lib/exportPdf');
       const folder = parentDir(tab.path) ?? undefined;
       const html = markdownToPrintHtml(tab.content, tab.title.replace(/\.(md|markdown|mdx)$/i, ''), folder);
-      const res = await window.electronAPI.exportPdf({ html, defaultName: tab.title, defaultDir: folder });
+      const res = await window.yanoteAPI.exportPdf({ html, defaultName: tab.title, defaultDir: folder });
       if (res.success && res.path) {
         setNotification({ type: 'success', text: t("✓ PDF exportado: {0}", [res.path.split(/[\\/]/).pop()]) });
-        void window.electronAPI.openPath?.(res.path);
+        void window.yanoteAPI.openPath?.(res.path);
       } else if (!res.canceled) {
         setNotification({ type: 'error', text: t("No se pudo exportar: {0}", [res.error]) });
       }
@@ -681,7 +672,7 @@ export const App: React.FC = () => {
   const updateRecentFiles = (next: RecentFile[]) => {
     recentFilesRef.current = next;
     setRecentFiles(next);
-    void window.electronAPI?.saveAppConfig({ recentFiles: next });
+    void window.yanoteAPI?.saveAppConfig({ recentFiles: next });
   };
   const recordRecentFiles = (files: { path: string; name: string }[]) => {
     if (!files.length) return;
@@ -697,8 +688,8 @@ export const App: React.FC = () => {
       recordRecentFiles([file]);
       return;
     }
-    if (!window.electronAPI) return;
-    const res = await withFileLoading(() => window.electronAPI!.readFile(file.path));
+    if (!window.yanoteAPI) return;
+    const res = await withFileLoading(() => window.yanoteAPI!.readFile(file.path));
     if (res.success && res.content !== undefined) {
       openFileInTab(file.path, file.name, res.content);
       recordRecentFiles([file]);
@@ -711,8 +702,8 @@ export const App: React.FC = () => {
 
   // Browse the disk for one or more .md files (new-tab menu / Ctrl+O); each opens in its own tab
   const handleOpenFile = async () => {
-    if (!window.electronAPI?.openMarkdownFile) return;
-    const res = await withFileLoading(() => window.electronAPI!.openMarkdownFile!());
+    if (!window.yanoteAPI?.openMarkdownFile) return;
+    const res = await withFileLoading(() => window.yanoteAPI!.openMarkdownFile!());
     if (!res) return; // cancelled
 
     const now = Date.now();
@@ -756,7 +747,7 @@ export const App: React.FC = () => {
       setNotification({ type: 'success', text: t("📂 Carpeta abierta: {0}", [name]) });
       return;
     }
-    const res = await withFileLoading(async () => window.electronAPI?.readFile(target.path));
+    const res = await withFileLoading(async () => window.yanoteAPI?.readFile(target.path));
     if (res?.success && res.content !== undefined) {
       openFileInTab(target.path, name, res.content);
       recordRecentFiles([{ path: target.path, name }]);
@@ -768,17 +759,17 @@ export const App: React.FC = () => {
   useEffect(() => {
     openTargetRef.current = handleOpenTarget;
   });
-  useEffect(() => window.electronAPI?.onOpenTarget?.((target) => void openTargetRef.current(target)), []);
+  useEffect(() => window.yanoteAPI?.onOpenTarget?.((target) => void openTargetRef.current(target)), []);
 
   // --- Windows notification when a Claude chat finishes or waits for you, unless you're looking at it ---
   useEffect(
     () =>
-      window.electronAPI?.onClaudeEvent?.((evt) => {
+      window.yanoteAPI?.onClaudeEvent?.((evt) => {
         if (!notifyClaudeRef.current) return;
         const tab = tabsRef.current.find((t) => t.id === evt.id);
         const note = chatNotificationFor(evt, tab?.title ?? 'Claude');
         // Skipped by the main process when this chat is the active tab of the focused window
-        if (note) void window.electronAPI?.notify?.({ ...note, tabId: evt.id, skipIfFocused: activeTabIdRef.current === evt.id });
+        if (note) void window.yanoteAPI?.notify?.({ ...note, tabId: evt.id, skipIfFocused: activeTabIdRef.current === evt.id });
       }),
     []
   );
@@ -786,7 +777,7 @@ export const App: React.FC = () => {
   const updateIdeas = (next: SavedIdea[]) => {
     ideasRef.current = next;
     setIdeas(next);
-    window.electronAPI?.saveAppConfig({ ideas: next })?.catch((err) => logError('App.updateIdeas', err, { count: next.length }));
+    window.yanoteAPI?.saveAppConfig({ ideas: next })?.catch((err) => logError('App.updateIdeas', err, { count: next.length }));
   };
   const saveIdeaRef = useRef<(p: { text: string; chatTabId: string | null }) => void>(() => {});
   saveIdeaRef.current = ({ text, chatTabId }) => {
@@ -817,6 +808,10 @@ export const App: React.FC = () => {
     }
   };
   // A chat's Claude Code session, kept so the chat comes back after a restart
+  // The chat's topic names its tab, unless the user renamed it
+  const handleChatTopic = useCallback((tabId: string, title: string) => {
+    setTabs((prev) => prev.map((t) => (t.id === tabId && !t.customTitle && t.title !== title ? { ...t, title } : t)));
+  }, []);
   const handleChatSessionId = useCallback((tabId: string, sessionId: string) => {
     setTabs((prev) => prev.map((t) => (t.id === tabId && t.sessionId !== sessionId ? { ...t, sessionId } : t)));
   }, []);
@@ -836,7 +831,7 @@ export const App: React.FC = () => {
   // Clicking the notification brings that chat to the front
   useEffect(
     () =>
-      window.electronAPI?.onFocusTab?.((id) => {
+      window.yanoteAPI?.onFocusTab?.((id) => {
         if (tabsRef.current.some((t) => t.id === id)) setActiveTabId(id);
       }),
     []
@@ -848,12 +843,12 @@ export const App: React.FC = () => {
     const opened: { path: string; name: string }[] = [];
     const errors: string[] = [];
     for (const file of files) {
-      const filePath = window.electronAPI?.getPathForFile?.(file);
+      const filePath = await window.yanoteAPI?.getPathForFile?.(file);
       if (!filePath) {
         errors.push(file.name);
         continue;
       }
-      const res = await withFileLoading(() => window.electronAPI!.readFile(filePath));
+      const res = await withFileLoading(() => window.yanoteAPI!.readFile(filePath));
       if (res.success && res.content !== undefined) {
         openFileInTab(filePath, baseName(filePath), res.content);
         opened.push({ path: filePath, name: baseName(filePath) });
@@ -931,7 +926,7 @@ export const App: React.FC = () => {
   const navigateExplorer = (folder: string | null) => {
     explorerFolderChanged.current = true;
     setExplorerFolder(folder);
-    window.electronAPI?.saveAppConfig({ explorerFolder: folder }).catch((err) => logError('App.saveExplorerFolder', err));
+    window.yanoteAPI?.saveAppConfig({ explorerFolder: folder }).catch((err) => logError('App.saveExplorerFolder', err));
   };
 
   // Opening a tab from the explorer must not move it: while it follows the active tab, the new
@@ -1052,6 +1047,7 @@ export const App: React.FC = () => {
               pins={t.chatPins}
               resumeSessionId={t.sessionId}
               onSessionId={(sessionId) => handleChatSessionId(t.id, sessionId)}
+              onTopic={(title) => handleChatTopic(t.id, title)}
               onUnpin={(pinId) => handleUnpin(t.id, pinId)}
               onAccountChange={(accountId) => handleChatAccountChange(t.id, accountId)}
             />
@@ -1263,7 +1259,7 @@ export const App: React.FC = () => {
           setIsQuitConfirmOpen(false);
           // Write the latest tabs right away: the debounced save may not have run yet
           await saveSession();
-          window.electronAPI?.close();
+          window.yanoteAPI?.close();
         }}
         onCancel={() => setIsQuitConfirmOpen(false)}
       />

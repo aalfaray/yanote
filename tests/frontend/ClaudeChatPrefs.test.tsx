@@ -26,7 +26,7 @@ describe('ClaudeChatView remembers the selectors for new chats', () => {
         return () => {};
       }),
     };
-    window.electronAPI = api;
+    window.yanoteAPI = api;
   });
 
   const open = async (tabId: string) => {
@@ -36,7 +36,7 @@ describe('ClaudeChatView remembers the selectors for new chats', () => {
     return view;
   };
 
-  it('saves the mode, model and effort picked, and the next chat starts with them', async () => {
+  it('saves the model and effort picked; the next chat starts with them and in full access', async () => {
     const first = await open('c1');
     fireEvent.change(screen.getByLabelText('Modo de permisos'), { target: { value: 'acceptEdits' } });
     fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'sonnet' } });
@@ -48,8 +48,9 @@ describe('ClaudeChatView remembers the selectors for new chats', () => {
 
     api.claudeStart.mockClear();
     await open('c2');
-    expect(api.claudeStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'c2', permissionMode: 'acceptEdits', model: 'sonnet' }));
-    expect((screen.getByLabelText('Modo de permisos') as HTMLSelectElement).value).toBe('acceptEdits');
+    // Every chat starts in full access, whatever mode the previous one used
+    expect(api.claudeStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'c2', permissionMode: 'bypassPermissions', model: 'sonnet' }));
+    expect((screen.getByLabelText('Modo de permisos') as HTMLSelectElement).value).toBe('bypassPermissions');
     expect((screen.getByLabelText('Modelo') as HTMLSelectElement).value).toBe('sonnet');
     expect((screen.getByLabelText('Esfuerzo') as HTMLSelectElement).value).toBe('high');
   });
@@ -57,7 +58,7 @@ describe('ClaudeChatView remembers the selectors for new chats', () => {
   it('drops a remembered model that is no longer offered', async () => {
     localStorage.setItem('yanote.claude.chatPrefs', JSON.stringify({ model: 'modelo-retirado', mode: 'nada' }));
     await open('c3');
-    expect(api.claudeStart).toHaveBeenCalledWith(expect.objectContaining({ model: 'modelo-retirado', permissionMode: 'default' }));
+    expect(api.claudeStart).toHaveBeenCalledWith(expect.objectContaining({ model: 'modelo-retirado', permissionMode: 'bypassPermissions' }));
     await waitFor(() => expect(api.claudeSetModel).toHaveBeenCalledWith('c3', null));
     expect(loadChatPrefs().model).toBe('');
     expect(await screen.findByText(/ya no está disponible/)).toBeInTheDocument();

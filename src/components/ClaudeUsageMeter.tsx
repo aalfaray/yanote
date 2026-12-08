@@ -1,6 +1,6 @@
 import { t, useLanguage } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import type { ClaudeUsage, ClaudeUsageWindow } from '../types/electron';
+import type { ClaudeUsage, ClaudeUsageWindow } from '../types/desktop';
 import { describeWindow, formatCountdown, formatPercent, isExhausted, usageTone } from '../lib/claudeUsage';
 import { logWarn } from '../lib/logger';
 import { LoadingSkeleton } from './ui/Skeleton';
@@ -26,7 +26,7 @@ export function useClaudeUsage(chatIds: string[], preferredId?: string): ClaudeU
       setUsage(null);
       return;
     }
-    if (!window.electronAPI?.claudeUsage) {
+    if (!window.yanoteAPI?.claudeUsage) {
       setUsage({ success: false, error: t("La consulta de uso de Claude no está disponible") });
       return;
     }
@@ -34,7 +34,7 @@ export function useClaudeUsage(chatIds: string[], preferredId?: string): ClaudeU
     let soon: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
       try {
-        const res = await window.electronAPI!.claudeUsage!(preferredRef.current);
+        const res = await window.yanoteAPI!.claudeUsage!(preferredRef.current);
         // A failed refresh keeps the last good numbers
         if (!cancelled) setUsage((prev) => res?.success ? res : prev || res || { success: false, error: t("Uso no disponible") });
       } catch (err) {
@@ -50,7 +50,7 @@ export function useClaudeUsage(chatIds: string[], preferredId?: string): ClaudeU
     refreshSoon(FIRST_FETCH_MS);
     const interval = setInterval(() => void refresh(), POLL_MS);
     // After each reply (and when Claude reports a limit change) the numbers have moved
-    const off = window.electronAPI.onClaudeEvent?.((evt) => {
+    const off = window.yanoteAPI.onClaudeEvent?.((evt) => {
       const type = evt.type === 'message' ? (evt.message as { type?: string } | undefined)?.type : evt.type;
       if (type === 'result' || type === 'rate_limit_event') refreshSoon(1500);
       // A chat that couldn't answer yet (still starting) gets another try once it's ready

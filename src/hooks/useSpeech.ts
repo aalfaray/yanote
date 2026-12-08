@@ -24,7 +24,7 @@ const getSynth = (): SpeechSynthesis | null =>
     ? window.speechSynthesis
     : null;
 
-const hasNativeEngine = () => typeof window !== 'undefined' && typeof window.electronAPI?.ttsSpeak === 'function';
+const hasNativeEngine = () => typeof window !== 'undefined' && typeof window.yanoteAPI?.ttsSpeak === 'function';
 
 /** Waits briefly for voices to load (Chromium fills them asynchronously). */
 
@@ -108,7 +108,7 @@ export function useSpeech() {
   const halt = useCallback(() => {
     runRef.current += 1;
     getSynth()?.cancel();
-    void window.electronAPI?.ttsStop?.();
+    void window.yanoteAPI?.ttsStop?.();
   }, []);
 
   const finish = useCallback((error: string | null = null) => {
@@ -121,7 +121,7 @@ export function useSpeech() {
     (index: number, run: number) => {
       showSegment(index);
       const texts = segmentsRef.current.slice(index).map((s) => s.text);
-      window.electronAPI!.ttsSpeak!({ id: run, segments: texts, start: index, rate: rateRef.current, language: getLanguage() }).catch((err: Error) => {
+      window.yanoteAPI!.ttsSpeak!({ id: run, segments: texts, start: index, rate: rateRef.current, language: getLanguage() }).catch((err: Error) => {
         if (run === runRef.current) finish(err.message);
       });
     },
@@ -256,7 +256,7 @@ export function useSpeech() {
 
   // Progress events from the native (PowerShell) engine
   useEffect(() => {
-    const unsubscribe = window.electronAPI?.onTtsEvent?.((event) => {
+    const unsubscribe = window.yanoteAPI?.onTtsEvent?.((event) => {
       if (event.id !== runRef.current) return;
       if (event.type === 'segment') showSegment(event.index);
       else if (event.type === 'end') finish();
@@ -269,7 +269,7 @@ export function useSpeech() {
   useEffect(() => () => {
     runRef.current += 1;
     getSynth()?.cancel();
-    void window.electronAPI?.ttsStop?.();
+    void window.yanoteAPI?.ttsStop?.();
     clearHighlight();
   }, []);
 

@@ -67,7 +67,7 @@ describe('ClaudeChatView switches accounts by itself when the limit is hit', () 
         copySession: vi.fn(async () => ({ success: true, copied: true })),
       },
     };
-    window.electronAPI = api;
+    window.yanoteAPI = api;
   });
 
   const hitLimit = async (tabId: string) => {

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="16" y1="16" x2="496" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2e3450"/>
+      <stop offset="1" stop-color="#151927"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="332" y1="284" x2="332" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc53d"/>
+      <stop offset="1" stop-color="#ff8a1f"/>
+    </linearGradient>
+  </defs>
+  <title>yanote-logo.src.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M128 16 L384 16 C445.856 16 496 66.144 496 128 L496 384 C496 445.856 445.856 496 384 496 L128 496 C66.144 496 16 445.856 16 384 L16 128 C16 66.144 66.144 16 128 16 Z" fill="url(#linear-gradient-1)"/>
+    <path d="M158 100 L318 100 L386 168 L386 378 C386 399.333 375.333 410 354 410 L158 410 C136.667 410 126 399.333 126 378 L126 132 C126 110.667 136.667 100 158 100 Z" fill="#fbf6e9"/>
+    <path d="M318 100 L318 148 C318 161.333 324.667 168 338 168 L386 168 Z" fill="#e3d8bc"/>
+    <path d="M175 196 L257 196 C263.075 196 268 200.925 268 207 L268 207 C268 213.075 263.075 218 257 218 L175 218 C168.925 218 164 213.075 164 207 L164 207 C164 200.925 168.925 196 175 196 Z" fill="#ff9f2e"/>
+    <path d="M173 244 L339 244 C343.971 244 348 248.029 348 253 L348 253 C348 257.971 343.971 262 339 262 L173 262 C168.029 262 164 257.971 164 253 L164 253 C164 248.029 168.029 244 173 244 Z" fill="#cfc5ab"/>
+    <path d="M173 286 L305 286 C309.971 286 314 290.029 314 295 L314 295 C314 299.971 309.971 304 305 304 L173 304 C168.029 304 164 299.971 164 295 L164 295 C164 290.029 168.029 286 173 286 Z" fill="#cfc5ab"/>
+    <path d="M173 328 L251 328 C255.971 328 260 332.029 260 337 L260 337 C260 341.971 255.971 346 251 346 L173 346 C168.029 346 164 341.971 164 337 L164 337 C164 332.029 168.029 328 173 328 Z" fill="#cfc5ab"/>
+    <polygon points="392,284 332,384 372,384 346,470 436,354 392,354 420,284" fill="url(#linear-gradient-2)" stroke="#151927" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -8,16 +8,16 @@ Un editor de notas Markdown de escritorio **portable**, con pestañas múltiples
 
 **[Página de yanote](https://aalfaray.github.io/yanote/)** · **[Última versión (.exe)](https://github.com/aalfaray/yanote/releases/latest)**
 
-- **Instalador** (`yanote-Setup-x.y.z.exe`): recomendado. Se actualiza solo: cuando hay una versión nueva, la app te pregunta y, si aceptas, la descarga, la instala y se reinicia.
+- **Instalador** (`yanote-Setup-x.y.z.exe`): recomendado. Se instala solo para tu usuario y **nunca pide permisos de administrador**. Se actualiza solo: cuando hay una versión nueva, la app te pregunta y, si aceptas, la descarga, la instala y se reinicia.
 - **Abrir con yanote**: el instalador añade esta opción al clic derecho del Explorador en carpetas, en el fondo de una carpeta y en archivos `.md`. Una carpeta pasa a ser la carpeta de trabajo y abre un chat de Claude en ella; un `.md` se abre en una pestaña. Si yanote ya está abierto, se usa esa misma ventana.
-- **Portable** (`yanote-Portable-x.y.z.exe`): sin instalar. Te avisa de las versiones nuevas y abre la página de descarga.
+- **Portable** (`yanote-Portable-x.y.z.exe`): un solo `.exe` de ~17 MB, sin instalar; guarda sus datos en una carpeta `data` junto a él. Te avisa de las versiones nuevas y abre la página de descarga. El chat con Codex usa el `codex` que tengas instalado.
 
 > Windows puede mostrar "Windows protegió su PC" porque la app no está firmada digitalmente: pulsa *Más información → Ejecutar de todas formas*.
-> yanote incluye [Claude Code](https://claude.com/claude-code) (el binario oficial, sin modificar, que trae el Claude Agent SDK). Si ya tienes `claude` instalado, se usa el tuyo. La primera vez que uses el chat, pulsa **Iniciar sesión**: se abre `claude auth login`, el inicio de sesión oficial de Claude Code, con tu cuenta de Claude o tu API key. yanote no ve tus credenciales y el uso se factura a tu propia cuenta.
+> El chat usa tu [Claude Code](https://claude.com/claude-code) instalado (`claude` en el PATH o en `%USERPROFILE%\.local\bin`), hablando con él por su protocolo `stream-json`. La primera vez que uses el chat, pulsa **Iniciar sesión**: se abre `claude auth login`, el inicio de sesión oficial de Claude Code, con tu cuenta de Claude o tu API key. yanote no ve tus credenciales y el uso se factura a tu propia cuenta.
 
 ## ✨ Características Principales
 
-**Chat con Codex:** abre el menú de `+ NUEVA` y elige **Chat con Codex**. yanote incluye el [SDK oficial de Codex](https://developers.openai.com/codex/sdk/) y su ejecutable. Usa **Iniciar sesión en Codex** para autenticarte mediante el acceso oficial; si ya usas Codex, se conserva su sesión local. Puedes adjuntar imágenes, elegir modelos disponibles en la caché de Codex, cambiar el esfuerzo de razonamiento, detener una respuesta y retomar conversaciones después de reiniciar. Empieza en **Solo lectura**; **Editar carpeta** permite cambios dentro de la carpeta de trabajo y **Acceso total** permite cambios fuera de ella. Las operaciones que excedan el modo elegido fallan sin ampliar permisos automáticamente.
+**Chat con Codex:** abre el menú de `+ NUEVA` y elige **Chat con Codex**. El instalador incluye el ejecutable oficial de Codex (`codex exec --experimental-json`, lo mismo que usa su SDK). Usa **Iniciar sesión en Codex** para autenticarte mediante el acceso oficial; si ya usas Codex, se conserva su sesión local. Puedes adjuntar imágenes, elegir modelos disponibles en la caché de Codex, cambiar el esfuerzo de razonamiento, detener una respuesta y retomar conversaciones después de reiniciar. Todos los chats (Claude, Codex y Antigravity) empiezan en **Acceso total**: el agente trabaja sin pedirte permiso (en Antigravity, su modo **Auto**). Puedes bajarlo en cada chat: en Codex, **Solo lectura** o **Editar carpeta**. Las operaciones que excedan el modo elegido fallan sin ampliar permisos automáticamente.
 
 1. **Interfaz basada en shadcn/ui**
    - Paleta neutra en modo claro y colores del tema **One Dark** (VS Code) en modo oscuro, bordes finos, sombras suaves y esquinas redondeadas.
@@ -59,34 +59,39 @@ Un editor de notas Markdown de escritorio **portable**, con pestañas múltiples
 
 ### Requisitos
 - Node.js 24
+- Go 1.27 y la CLI de Wails: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`
+- WebView2 (viene con Windows 10/11)
+- Para empaquetar: NSIS (`makensis`)
+
+La app es un backend en **Go** (carpeta `internal/`, una capa por servicio) con la ventana de **Wails** (WebView2) y la interfaz en **React** (`src/`). La página habla con Go a través de `window.yanoteAPI` (`src/lib/desktopBridge.ts`), que llama a los canales de `channels.go`.
 
 ### Instalación de dependencias
 ```bash
 npm install
 ```
 
-### Ejecutar en Desarrollo (React + Electron)
+### Ejecutar en Desarrollo (Go + React)
 ```bash
-npm run dev:electron
+npm run dev:app
 ```
-
-*(O para probar sólo la interfaz web en navegador: `npm run dev`)*
+Abre la ventana con recarga en caliente de la interfaz; la misma app también responde en `http://localhost:34115` desde el navegador.
 
 ---
 
 ## 🧪 Suite de Pruebas (20% Happy Path / 80% Pruebas Destructivas y Caos)
 
-El proyecto cuenta con pruebas automatizadas que cubren **Backend**, **Frontend** y **E2E**:
+El proyecto cuenta con pruebas automatizadas en tres capas:
 
-| Capa | Archivos de Prueba | Pruebas | Cobertura |
-|---|---|---|---|
-| **Backend** | `tests/backend/configService.test.ts`<br>`tests/backend/fileService.test.ts`<br>`tests/backend/speechService.test.ts`<br>`tests/backend/terminalService.test.ts` | — | Configuración portable, lectura/escritura atómica, borrado, renombrado, prevención de corrupción JSON, voz nativa, terminales, fallos forzados de I/O. |
-| **Frontend** | `tests/frontend/TabBar.test.tsx`<br>`tests/frontend/TitleBar.test.tsx`<br>`tests/frontend/UIComponents.test.tsx`<br>`tests/frontend/Modals.test.tsx` | — | Pestañas estilo Orca, renombrado con enter/escape, spam de clics, controles de ventana, componentes con estilo shadcn/ui, modales y alertas de error. |
-| **E2E** | `tests/e2e/workflow.test.tsx` | — | Ciclo completo de creación de pestañas, edición markdown, guardado con `Ctrl+S`, creación rápida de 20 notas simultáneas (stress test), y recuperación ante fallos de disco. |
+| Capa | Dónde | Cómo |
+|---|---|---|
+| **Backend (Go)** | `internal/**/*_test.go` | `npm run test:go`: configuración y borradores, archivos, explorador y git, cifrado del acceso móvil, PDF con Edge, traductores de Codex/Antigravity, registro de errores. |
+| **Frontend** | `tests/frontend/`, `tests/e2e/` | `npm run test:web` (Vitest + Testing Library). |
+| **E2E** | `e2e/` | `npm run test:e2e`: la app real (backend Go) manejada desde Playwright. |
 
 ### Ejecutar todas las pruebas:
 ```bash
-npm test
+npm test          # Vitest + go test
+npm run test:e2e  # Playwright sobre el backend en Go
 ```
 
 ---
@@ -95,9 +100,9 @@ npm test
 
 ### Compilar instalador + portable en local
 ```bash
-npm run dist
+npm run package
 ```
-Genera en `dist-electron/` el instalador `yanote-Setup-x.y.z.exe`, el portable `yanote-Portable-x.y.z.exe` y `latest.yml` (lo que lee el actualizador).
+Genera en `dist-go/` el instalador `yanote-Setup-x.y.z.exe` (por usuario, sin administrador, incluye Codex), el portable `yanote-Portable-x.y.z.exe` y `latest.yml`. `latest.yml` mantiene el formato del actualizador de la versión Electron, así que las copias 1.x instaladas pasan solas a la versión en Go: el instalador nuevo desinstala en silencio la versión Electron y conserva tus notas y ajustes.
 
 ### Publicar una versión nueva (actualización automática)
 La publicación la hace GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) al subir una etiqueta `v*`:

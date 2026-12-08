@@ -43,7 +43,7 @@ async function runEditCommand(action: EditCommand, field: HTMLElement | null): P
   try {
     if ((action === 'undo' || action === 'redo') && field &&
       !field.dispatchEvent(new CustomEvent(DRAFT_HISTORY_EVENT, { detail: action, cancelable: true }))) return;
-    const ok = await window.electronAPI?.editCommand?.(action);
+    const ok = await window.yanoteAPI?.editCommand?.(action);
     if (ok === false) logWarn('useAppContextMenu.runEditCommand', 'main process did not run the edit command', { action });
   } catch (err) {
     logError('useAppContextMenu.runEditCommand', err, { action });
@@ -71,7 +71,7 @@ export function useAppContextMenu(handlers: ContextMenuHandlers) {
         pendingSpelling.current = null;
         editTarget.current = e.target instanceof Element ? e.target.closest<HTMLElement>('textarea, input, [contenteditable="true"]') : null;
         const field = e.target instanceof Element ? e.target.closest<HTMLElement>('textarea[data-chat-composer]') : null;
-        if (field && window.electronAPI?.onSpellingContext) {
+        if (field && window.yanoteAPI?.onSpellingContext) {
           // Let Chromium inspect the clicked word before it forwards its spelling context.
           pendingSpelling.current = { field, x: e.clientX, y: e.clientY, at: Date.now() };
           setMenu(null);
@@ -86,7 +86,7 @@ export function useAppContextMenu(handlers: ContextMenuHandlers) {
         setMenu(null);
       }
     };
-    const offSpelling = window.electronAPI?.onSpellingContext?.((spelling) => {
+    const offSpelling = window.yanoteAPI?.onSpellingContext?.((spelling) => {
       const pending = pendingSpelling.current;
       if (!pending || !pending.field.isConnected || Date.now() - pending.at > 2000) return;
       if ((pending.x || pending.y) && (Math.abs(pending.x - spelling.x) > 2 || Math.abs(pending.y - spelling.y) > 2)) return;
@@ -119,7 +119,7 @@ export function useAppContextMenu(handlers: ContextMenuHandlers) {
       if (action.startsWith('spell:') && ctx.spelling) {
         const index = Number(action.slice(6));
         const suggestion = ctx.spelling.suggestions[index];
-        if (Number.isInteger(index) && suggestion) void window.electronAPI?.replaceMisspelling?.(ctx.spelling.requestId, suggestion)
+        if (Number.isInteger(index) && suggestion) void window.yanoteAPI?.replaceMisspelling?.(ctx.spelling.requestId, suggestion)
           .catch((err) => logError('useAppContextMenu.correctSpelling', err));
         return;
       }

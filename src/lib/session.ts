@@ -1,4 +1,4 @@
-import type { SavedTab, TabItem } from '../types/electron';
+import type { SavedTab, TabItem } from '../types/desktop';
 
 /** Unsaved scratch notes keep their text across restarts, up to this size. */
 export const MAX_SCRATCH_CHARS = 500_000;

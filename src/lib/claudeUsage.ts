@@ -1,6 +1,6 @@
 import { t } from './i18n';
 import { logWarn } from './logger';
-import type { ClaudeUsage, ClaudeUsageWindow } from '../types/electron';
+import type { ClaudeUsage, ClaudeUsageWindow } from '../types/desktop';
 
 /** Colour step for a usage percent: calm, getting close, almost out. */
 

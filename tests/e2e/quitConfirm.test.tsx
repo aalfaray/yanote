@@ -12,7 +12,7 @@ describe('E2E: confirm before quitting from the titlebar close button', () => {
 
   beforeEach(() => {
     close = vi.fn();
-    (window as any).electronAPI = {
+    (window as any).yanoteAPI = {
       close,
       minimize: vi.fn(),
       maximize: vi.fn(),
@@ -24,13 +24,13 @@ describe('E2E: confirm before quitting from the titlebar close button', () => {
   });
 
   afterEach(() => {
-    delete (window as any).electronAPI;
+    delete (window as any).yanoteAPI;
   });
 
   it('asks for confirmation, saves the open tabs, and only closes after "Sí, cerrar"', async () => {
     render(<App />);
     // Wait for startup to finish: only then are the open tabs the session to remember
-    await waitFor(() => expect((window as any).electronAPI.saveAppConfig).toHaveBeenCalledWith(expect.objectContaining({ openTabs: expect.any(Array) })));
+    await waitFor(() => expect((window as any).yanoteAPI.saveAppConfig).toHaveBeenCalledWith(expect.objectContaining({ openTabs: expect.any(Array) })));
     fireEvent.click(screen.getByTitle('Cerrar'));
 
     expect(screen.getByText('¿Estás seguro de que deseas cerrar el programa?')).toBeInTheDocument();
@@ -39,7 +39,7 @@ describe('E2E: confirm before quitting from the titlebar close button', () => {
     fireEvent.click(screen.getByText('Sí, cerrar'));
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
     // The tabs are written before the window closes, so the next launch reopens them
-    expect((window as any).electronAPI.saveAppConfig).toHaveBeenCalledWith(
+    expect((window as any).yanoteAPI.saveAppConfig).toHaveBeenCalledWith(
       expect.objectContaining({ openTabs: expect.any(Array), activeTabIndex: expect.any(Number) })
     );
     expect(screen.queryByText('¿Estás seguro de que deseas cerrar el programa?')).not.toBeInTheDocument();

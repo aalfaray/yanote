@@ -1,3 +1,5 @@
+// First: defines window.yanoteAPI in the Go (Wails) build before anything reads it
+import './lib/desktopBridge'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

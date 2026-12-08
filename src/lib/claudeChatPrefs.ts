@@ -1,4 +1,4 @@
-import type { ClaudeEffortLevel, ClaudePermissionMode } from '../types/electron';
+import type { ChatProvider, ClaudeEffortLevel, ClaudePermissionMode } from '../types/desktop';
 import { logError } from './logger';
 
 /**
@@ -11,7 +11,18 @@ const PERMISSION_MODES: readonly ClaudePermissionMode[] = ['default', 'acceptEdi
 const EFFORT_STORAGE_KEY = 'yanote.claude.effortByModel';
 const PREFS_STORAGE_KEY = 'yanote.claude.chatPrefs';
 
-/** Last permission mode and model picked in a chat: new chats start with them. */
+/**
+ * Mode every new chat starts in: full access, the agent works without asking (user decision
+ * 2026-12-08). Antigravity has no "never ask" mode; Auto is its closest (asks only before
+ * irreversible actions). The picker in the chat can still lower it for that chat.
+ */
+export const DEFAULT_CHAT_MODE: Record<ChatProvider, string> = {
+  claude: 'bypassPermissions',
+  codex: 'danger-full-access',
+  antigravity: 'auto',
+};
+
+/** Last model picked in a chat (new chats start with it) and other chat choices. */
 export interface ChatPrefs {
   mode?: ClaudePermissionMode;
   /** '' = Claude Code's default model */

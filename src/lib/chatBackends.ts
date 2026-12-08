@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import type { ChatProvider, ClaudeEffortLevel, ClaudeEvent, ClaudeImageInput, ClaudePermissionDecision, ElectronAPI } from '../types/electron';
+import type { ChatProvider, ClaudeEffortLevel, ClaudeEvent, ClaudeImageInput, ClaudePermissionDecision, DesktopAPI } from '../types/desktop';
 
 type Result = Promise<{ success: boolean; error?: string }>;
 
@@ -34,9 +34,9 @@ const unsupported = () => Promise.resolve({ success: false, error: t("Esta versi
 
 export const PROVIDER_LABELS: Record<ChatProvider, string> = { claude: 'Claude', antigravity: 'Antigravity', codex: 'Codex' };
 
-/** The backend for a provider, or null outside Electron / when the build lacks it. */
+/** The backend for a provider, or null outside the desktop app / when the build lacks it. */
 
-export function getChatBackend(api: ElectronAPI | undefined, provider: ChatProvider = 'claude'): ChatBackend | null {
+export function getChatBackend(api: DesktopAPI | undefined, provider: ChatProvider = 'claude'): ChatBackend | null {
   if (!api) return null;
   if (provider === 'codex') {
     if (!api.codexStart) return null;
@@ -80,7 +80,7 @@ export function getChatBackend(api: ElectronAPI | undefined, provider: ChatProvi
     label: 'Claude',
     source: 'Claude Code',
     loginCommand: 'claude auth login',
-    start: (o) => api.claudeStart!(o as Parameters<NonNullable<ElectronAPI['claudeStart']>>[0]),
+    start: (o) => api.claudeStart!(o as Parameters<NonNullable<DesktopAPI['claudeStart']>>[0]),
     send: (id, p) => (api.claudeSend ? api.claudeSend(id, p) : unsupported()),
     respondPermission: (id, r, d) => api.claudeRespondPermission?.(id, r, d),
     interrupt: (id) => api.claudeInterrupt?.(id),

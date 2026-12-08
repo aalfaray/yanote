@@ -1,7 +1,7 @@
 import { t, useLanguage } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, X, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
-import type { UpdateEvent, UpdateMode } from '../types/electron';
+import type { UpdateEvent, UpdateMode } from '../types/desktop';
 import { DismissButton } from './ui/DismissButton';
 
 interface UpdateNoticeProps {
@@ -40,7 +40,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ unsavedCount }) => {
   });
 
   useEffect(() => {
-    const api = window.electronAPI;
+    const api = window.yanoteAPI;
     if (!api?.onUpdateEvent) return;
     return api.onUpdateEvent((evt: UpdateEvent) => {
       switch (evt.type) {
@@ -91,7 +91,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ unsavedCount }) => {
     const { version, mode } = phase;
     acceptedRef.current = true;
     if (mode === 'auto') setPhase({ kind: 'downloading', version, percent: 0 });
-    const res = await window.electronAPI?.acceptUpdate?.();
+    const res = await window.yanoteAPI?.acceptUpdate?.();
     if (!res?.success) {
       setPhase({ kind: 'hidden' });
       setToast({ tone: 'error', text: t("No se pudo actualizar: {0}", [res?.error ?? t("error desconocido")]) });
@@ -105,7 +105,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ unsavedCount }) => {
   const restart = () => {
     if (phase.kind !== 'ready') return;
     setPhase({ kind: 'restarting', version: phase.version });
-    void window.electronAPI?.installUpdate?.();
+    void window.yanoteAPI?.installUpdate?.();
   };
 
   return (

@@ -4,14 +4,14 @@ import { t } from '../lib/i18n';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
 import { logError } from '../lib/logger';
-import type { MobilePairing, MobileRemoteStatus } from '../types/electron';
+import type { MobilePairing, MobileRemoteStatus } from '../types/desktop';
 
 /**
  * Settings > Móvil: lets the Orca Mobile app use yanote's chat tabs over the local network
  * (or Tailscale). Changes apply at once, without the modal's Save button.
  */
 export const MobileRemoteSection: React.FC<{ isOpen: boolean }> = ({ isOpen }) => {
-  const api = window.electronAPI;
+  const api = window.yanoteAPI;
   const [status, setStatus] = useState<MobileRemoteStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState('');

@@ -5,7 +5,7 @@
  * exponential scale: +10 reads 3x faster and -10 reads 3x slower (measured with
  * Helena). So a real "x2" is step 10·log3(2) ≈ 6.
  *
- * - Native engine (System.Speech, electron/services/speechService.cjs): sends that step.
+ * - Native engine (System.Speech, internal/speech/speech.go): sends that step.
  * - Web engine (Chromium): converts utterance.rate with trunc(10·log10(rate)), so x2 only
  *   reached step 3 (1.4x) while the native engine used step 10 (3x). Here we pick the
  *   utterance.rate that Chromium turns into the same step.

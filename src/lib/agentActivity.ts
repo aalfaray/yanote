@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { ChatItem } from './claudeChat';
-import type { ChatProvider } from '../types/electron';
+import type { ChatProvider } from '../types/desktop';
 
 /**
  * What every open chat is doing, for the file explorer (Orca shows agents on the files they touch):

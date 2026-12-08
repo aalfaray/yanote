@@ -35,7 +35,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
       { name: 'ejemplo.md', path: '/notes/ejemplo.md', updatedAt: new Date().toISOString(), size: 1024 },
     ];
 
-    window.electronAPI = {
+    window.yanoteAPI = {
       minimize: vi.fn(),
       maximize: vi.fn(),
       close: vi.fn(),
@@ -86,7 +86,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
 
     // 5. Verify writeFile was called and notification displayed
     await waitFor(() => {
-      expect(window.electronAPI?.writeFile).toHaveBeenCalledWith(
+      expect(window.yanoteAPI?.writeFile).toHaveBeenCalledWith(
         expect.stringContaining('scratch-1.md'),
         '# Tareas Pendientes\n\n- [x] Implementar yanote'
       );
@@ -106,7 +106,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
 
     await waitFor(() => {
       expect(document.documentElement.classList.contains('dark')).toBe(true);
-      expect(window.electronAPI?.saveAppConfig).toHaveBeenCalledWith({ darkMode: true });
+      expect(window.yanoteAPI?.saveAppConfig).toHaveBeenCalledWith({ darkMode: true });
       expect(screen.getByText(/Modo Oscuro Activado/i)).toBeInTheDocument();
       expect(screen.getByText('CLARO')).toBeInTheDocument();
     });
@@ -179,7 +179,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
   });
 
   it('[CHAOS E2E 2/8] Save failure handling: keeps dirty state so user does not lose unsaved data', async () => {
-    (window.electronAPI?.writeFile as any).mockResolvedValueOnce({
+    (window.yanoteAPI?.writeFile as any).mockResolvedValueOnce({
       success: false,
       error: 'Disk full / EACCES permission denied',
     });
@@ -264,7 +264,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
   });
 
   it('[CHAOS E2E 5/8] Recent files history opens a file; an already open one switches without duplication', async () => {
-    (window.electronAPI?.getAppConfig as any).mockResolvedValue({
+    (window.yanoteAPI?.getAppConfig as any).mockResolvedValue({
       notesPath: '/notes',
       openTabs: [{ kind: 'note', path: '/notes/ejemplo.md', title: 'ejemplo.md' }],
       recentFiles: [
@@ -286,10 +286,10 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     // Opens a file from another folder in a new tab and moves it to the top of the history
     fireEvent.click(screen.getByText('Plan.md'));
     await waitFor(() => {
-      expect(window.electronAPI?.readFile).toHaveBeenCalledWith('/proyectos/Plan.md');
+      expect(window.yanoteAPI?.readFile).toHaveBeenCalledWith('/proyectos/Plan.md');
       expect(screen.getAllByText('Plan.md').length).toBeGreaterThanOrEqual(1);
     });
-    expect(window.electronAPI?.saveAppConfig).toHaveBeenCalledWith(
+    expect(window.yanoteAPI?.saveAppConfig).toHaveBeenCalledWith(
       expect.objectContaining({ recentFiles: expect.arrayContaining([expect.objectContaining({ path: '/proyectos/Plan.md' })]) })
     );
 
@@ -317,14 +317,14 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
 
   it('[CHAOS E2E 7/8] Double-click rename persists file change on disk', async () => {
     // The note on disk comes back from the previous session
-    window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({
+    window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({
       notesPath: '/notes',
       openTabs: [{ path: '/notes/ejemplo.md', title: 'ejemplo.md' }],
     });
     render(<App />);
 
     await waitFor(() => {
-      expect(window.electronAPI?.readFile).toHaveBeenCalledWith('/notes/ejemplo.md');
+      expect(window.yanoteAPI?.readFile).toHaveBeenCalledWith('/notes/ejemplo.md');
       expect(screen.getAllByText('ejemplo.md').length).toBeGreaterThanOrEqual(1);
     });
 
@@ -334,7 +334,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     fireEvent.keyDown(input, { key: 'Enter' });
 
     await waitFor(() => {
-      expect(window.electronAPI?.renameFile).toHaveBeenCalledWith(
+      expect(window.yanoteAPI?.renameFile).toHaveBeenCalledWith(
         '/notes/ejemplo.md',
         '/notes/Renombrado.md'
       );
@@ -355,7 +355,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     }
 
     await waitFor(() => {
-      expect(window.electronAPI?.writeFile).toHaveBeenCalled();
+      expect(window.yanoteAPI?.writeFile).toHaveBeenCalled();
     });
   });
 
@@ -400,7 +400,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
   });
 
   it('[CHAOS E2E 11/12] initial load respects darkMode: true from stored app-config.json', async () => {
-    (window.electronAPI?.getAppConfig as any).mockResolvedValueOnce({
+    (window.yanoteAPI?.getAppConfig as any).mockResolvedValueOnce({
       notesPath: '/notes',
       darkMode: true,
     });
@@ -414,7 +414,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
   });
 
   it('[CHAOS E2E 12/16] saving dark mode when saveAppConfig fails rejects safely without unmounting editor', async () => {
-    (window.electronAPI?.saveAppConfig as any).mockRejectedValueOnce(new Error('Disk write error'));
+    (window.yanoteAPI?.saveAppConfig as any).mockRejectedValueOnce(new Error('Disk write error'));
 
     render(<App />);
 
@@ -485,7 +485,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
   });
 
   it('[CHAOS E2E 15/16] Reveal in explorer IPC call handles failure safely without crashing app', async () => {
-    (window.electronAPI?.revealInExplorer as any).mockResolvedValueOnce({
+    (window.yanoteAPI?.revealInExplorer as any).mockResolvedValueOnce({
       success: false,
       error: 'Archivo no encontrado en disco',
     });
@@ -535,18 +535,18 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
 
   describe('startup session', () => {
     const config = (extra: object) =>
-      (window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({ notesPath: '/notes', ...extra }));
+      (window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({ notesPath: '/notes', ...extra }));
 
     it('starts with a blank note and no welcome on the first launch', async () => {
       config({});
       render(<App />);
       expect(screen.queryByText('Bienvenido.md')).not.toBeInTheDocument();
       expect(await screen.findByTestId('mock-markdown-textarea')).toHaveValue('');
-      await waitFor(() => expect(window.electronAPI?.saveAppConfig).toHaveBeenCalledWith({
+      await waitFor(() => expect(window.yanoteAPI?.saveAppConfig).toHaveBeenCalledWith({
         openTabs: [{ kind: 'scratch', title: 'scratch-1.md', content: '', isPinned: false }],
         activeTabIndex: 0,
       }));
-      expect(window.electronAPI?.readFile).not.toHaveBeenCalled();
+      expect(window.yanoteAPI?.readFile).not.toHaveBeenCalled();
     });
 
     it('after the first start, opens an empty note instead of the welcome', async () => {
@@ -559,7 +559,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     it('reopens the notes left open last time, skipping missing ones, and keeps the active one', async () => {
       writtenFiles['/notes/a.md'] = '# A';
       writtenFiles['/notes/b.md'] = '# B';
-      window.electronAPI!.readFile = vi.fn().mockImplementation((p: string) =>
+      window.yanoteAPI!.readFile = vi.fn().mockImplementation((p: string) =>
         Promise.resolve(p in writtenFiles ? { success: true, content: writtenFiles[p] } : { success: false, error: 'no existe' })
       );
       config({
@@ -581,7 +581,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
 
     it('saves the open notes so they come back next time', async () => {
       config({ welcomeSeen: true });
-      window.electronAPI!.openMarkdownFile = vi.fn().mockResolvedValue({
+      window.yanoteAPI!.openMarkdownFile = vi.fn().mockResolvedValue({
         files: [{ path: '/proyectos/plan.md', name: 'plan.md', content: '# Plan' }],
         errors: [],
       });
@@ -590,7 +590,7 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
       fireEvent.keyDown(window, { key: 'o', ctrlKey: true });
       await waitFor(
         () =>
-          expect(window.electronAPI?.saveAppConfig).toHaveBeenCalledWith({
+          expect(window.yanoteAPI?.saveAppConfig).toHaveBeenCalledWith({
             openTabs: [
               { kind: 'scratch', title: 'scratch-1.md', content: '', isPinned: false },
               { kind: 'note', path: '/proyectos/plan.md', title: 'plan.md', isPinned: false },
@@ -611,8 +611,8 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     };
 
     beforeEach(() => {
-      window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({ notesPath: '/notes', welcomeSeen: true });
-      window.electronAPI!.getPathForFile = vi.fn((f: File) => `/docs/${f.name}`);
+      window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({ notesPath: '/notes', welcomeSeen: true });
+      window.yanoteAPI!.getPathForFile = vi.fn((f: File) => `/docs/${f.name}`);
       writtenFiles['/docs/plan.md'] = '# Plan soltado';
       writtenFiles['/docs/ideas.markdown'] = '# Ideas';
     });
@@ -629,9 +629,9 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
       expect(screen.queryByText('foto.png')).not.toBeInTheDocument();
       // the empty start-up note was replaced, not kept next to them
       expect(screen.queryByText('scratch-1.md')).not.toBeInTheDocument();
-      expect(window.electronAPI?.readFile).toHaveBeenCalledWith('/docs/plan.md');
+      expect(window.yanoteAPI?.readFile).toHaveBeenCalledWith('/docs/plan.md');
       await waitFor(() =>
-        expect(window.electronAPI?.saveAppConfig).toHaveBeenCalledWith(
+        expect(window.yanoteAPI?.saveAppConfig).toHaveBeenCalledWith(
           expect.objectContaining({ recentFiles: expect.arrayContaining([expect.objectContaining({ path: '/docs/plan.md' })]) })
         )
       );
@@ -658,18 +658,18 @@ describe('E2E: End-to-End Workflow & Stress Chaos Testing (20% Happy / 80% Destr
     });
 
     it('ignores non-markdown files and reports files without a disk path', async () => {
-      window.electronAPI!.getPathForFile = vi.fn(() => null);
+      window.yanoteAPI!.getPathForFile = vi.fn(() => null);
       render(<App />);
       await waitFor(() => expect(screen.getAllByText('scratch-1.md').length).toBeGreaterThanOrEqual(1));
       dropOn(window, [new File(['x'], 'foto.png')]);
-      expect(window.electronAPI?.readFile).not.toHaveBeenCalled();
+      expect(window.yanoteAPI?.readFile).not.toHaveBeenCalled();
       dropOn(window, [new File(['x'], 'nota.md')]);
       expect(await screen.findByText(/No se pudo abrir: nota\.md/)).toBeInTheDocument();
     });
   });
 
   it('opening a note never marks it unsaved, even when the editor reformats it; typing does', async () => {
-    window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({
+    window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({
       notesPath: '/notes',
       welcomeSeen: true,
       openTabs: [{ path: '/notes/AGENTS.md', title: 'AGENTS.md' }],

@@ -49,7 +49,7 @@ describe('buildMenu', () => {
 
 describe('App: yanote right-click menu', () => {
   beforeEach(() => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({ notesPath: '/n', welcomeSeen: true, ideas: [], activeClaudeAccount: 'default' }),
       saveAppConfig: vi.fn().mockResolvedValue({}),
       getNotesPath: vi.fn().mockResolvedValue('/n'),
@@ -60,7 +60,7 @@ describe('App: yanote right-click menu', () => {
 
   const openChat = async () => {
     render(<App />);
-    await waitFor(() => expect(window.electronAPI!.getAppConfig).toHaveBeenCalled());
+    await waitFor(() => expect(window.yanoteAPI!.getAppConfig).toHaveBeenCalled());
     act(() => screen.getByTitle(/Elegir tipo de pestaña nueva/).click());
     act(() => screen.getByRole('menuitem', { name: /Chat con Claude/ }).click());
     const chat = await screen.findByTestId(/^chat-claude-/);
@@ -83,7 +83,7 @@ describe('App: yanote right-click menu', () => {
     expect(labels()).toEqual(['Copiar', 'Seleccionar todo', 'Leer en voz alta', 'Enviar a un chat nuevo de Claude', 'Guardar idea', 'Fijar en este chat']);
 
     fireEvent.click(screen.getByRole('menuitem', { name: /Copiar/ }));
-    expect(window.electronAPI!.editCommand).toHaveBeenCalledWith('copy');
+    expect(window.yanoteAPI!.editCommand).toHaveBeenCalledWith('copy');
     expect(screen.queryByTestId('app-context-menu')).not.toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe('App: yanote right-click menu', () => {
     rightClickSelecting(screen.getByTestId(`reply-${id}`));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Guardar idea' }));
     expect(await screen.findByText('💡 Idea guardada')).toBeInTheDocument();
-    expect(window.electronAPI!.saveAppConfig).toHaveBeenCalledWith({
+    expect(window.yanoteAPI!.saveAppConfig).toHaveBeenCalledWith({
       ideas: [expect.objectContaining({ text: 'Ya tengo el diseño completo del paso 1', source: 'Claude' })],
     });
     fireEvent.click(screen.getByLabelText('Ideas guardadas'));
@@ -130,7 +130,7 @@ describe('App: yanote right-click menu', () => {
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 });
     expect(labels()).toEqual(['Deshacer', 'Rehacer', 'Cortar', 'Copiar', 'Pegar', 'Seleccionar todo', 'Leer en voz alta', 'Enviar a un chat nuevo de Claude', 'Guardar idea']);
     fireEvent.click(screen.getByRole('menuitem', { name: /Pegar/ }));
-    expect(window.electronAPI!.editCommand).toHaveBeenCalledWith('paste');
+    expect(window.yanoteAPI!.editCommand).toHaveBeenCalledWith('paste');
   });
 
   it('in a terminal: copies its selection and pastes into it', async () => {
@@ -178,7 +178,7 @@ describe('App: yanote right-click menu', () => {
 
 describe('Right-click > "Leer en voz alta"', () => {
   beforeEach(() => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({ notesPath: '/n', welcomeSeen: true, ideas: [] }),
       saveAppConfig: vi.fn().mockResolvedValue({}),
       getNotesPath: vi.fn().mockResolvedValue('/n'),
@@ -192,7 +192,7 @@ describe('Right-click > "Leer en voz alta"', () => {
     const listen = (e: Event) => heard.push((e as CustomEvent).detail);
     window.addEventListener(READ_ALOUD_EVENT, listen);
     render(<App />);
-    await waitFor(() => expect(window.electronAPI!.getAppConfig).toHaveBeenCalled());
+    await waitFor(() => expect(window.yanoteAPI!.getAppConfig).toHaveBeenCalled());
     act(() => screen.getByTitle(/Elegir tipo de pestaña nueva/).click());
     act(() => screen.getByRole('menuitem', { name: /Chat con Claude/ }).click());
     const chat = await screen.findByTestId(/^chat-claude-/);

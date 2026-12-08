@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Bridge } from './bridge';
-import type { MobileNoteFile } from '../src/types/electron';
+import type { MobileNoteFile } from '../src/types/desktop';
 
 /** The notes folder on the phone: list + search, read with formatting, edit and save. */
 

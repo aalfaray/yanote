@@ -21,7 +21,8 @@ import {
   LocateFixed,
   CornerDownRight,
 } from 'lucide-react';
-import type { ClaudeInstallInfo, GitFileCode, GitTreeStatus, TreeEntry } from '../types/electron';
+import { AgentLogo } from './ui/AgentLogo';
+import type { ClaudeInstallInfo, GitFileCode, GitTreeStatus, TreeEntry } from '../types/desktop';
 import { useAgentActivity, isWithin, normPath, type AgentActivity } from '../lib/agentActivity';
 import { isMarkdownFile, baseName, parentFolder, parentDir, pathCrumbs } from '../lib/paths';
 import { copyText } from '../lib/clipboard';
@@ -103,7 +104,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   onTargetFolderChange,
 }) => {
   useLanguage();
-  const api = window.electronAPI;
+  const api = window.yanoteAPI;
   const agents = useAgentActivity();
   const [dirs, setDirs] = useState<Record<string, DirState>>({});
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -339,7 +340,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <span className={`w-2 h-2 rounded-full border border-border shrink-0 ${st.dot}`} aria-hidden="true" />
-          <Sparkles size={11} strokeWidth={1.75} className="shrink-0 text-[#D97757]" />
+          <AgentLogo provider={a.provider} size={11} />
           <span className="font-semibold truncate">{title}</span>
           <span className="opacity-60 truncate min-w-0">· {st.label}</span>
         </span>
@@ -528,7 +529,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               <span className={`truncate min-w-0 ${code ? GIT_COLORS[code] : dirty ? GIT_COLORS.M : ''} ${openSet.has(key) ? 'font-semibold underline decoration-1 decoration-ring' : 'font-semibold'}`}>{entry.name}</span>
               {home && home.length > 0 && (
                 <span className="shrink-0 flex items-center gap-0.5 px-1 h-[15px] rounded-md border border-border bg-[#D97757] text-foreground text-[8.5px] font-semibold" title={t("{0} trabaja en esta carpeta", [home.map((a) => tabTitles[a.tabId] || PROVIDER_LABELS[a.provider]).join(', ')])}>
-                  <Sparkles size={8} strokeWidth={1.75} />
+                  <AgentLogo provider={home[0].provider} size={9} />
                   {home.length > 1 ? home.length : ''}
                 </span>
               )}
@@ -539,7 +540,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                   className="shrink-0 flex items-center text-[#D97757]"
                   title={t("{0} está trabajando aquí", [working.map((a) => tabTitles[a.tabId] || PROVIDER_LABELS[a.provider]).join(', ')])}
                 >
-                  <Sparkles size={11} strokeWidth={1.75} className="animate-pulse" />
+                  <AgentLogo provider={working[0].provider} size={11} className="animate-pulse" />
                 </span>
               )}
               {/* Quick actions on folders: show on hover/focus, always on the selected row (touch) */}
@@ -553,7 +554,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                     aria-label={t("Abrir Claude en {0}", [entry.name])}
                     className="w-[18px] h-[18px] flex items-center justify-center rounded-md border border-border bg-accent text-foreground cursor-pointer"
                   >
-                    <Sparkles size={10} strokeWidth={1.75} />
+                    <AgentLogo provider="claude" size={10} />
                   </button>
                   <button
                     type="button"

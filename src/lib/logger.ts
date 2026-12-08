@@ -52,7 +52,7 @@ export function log(level: LogLevel, scope: string, message: string, error?: unk
     };
     const print = level === 'error' ? console.error : level === 'warn' ? console.warn : console.info;
     print(`[${scope}] ${entry.message}`, ...(context ? [context] : []), ...(error instanceof Error ? [error] : []));
-    void window.electronAPI?.log?.(entry)?.catch?.((sendErr: unknown) => console.error('[logger] could not reach the system log', sendErr));
+    void window.yanoteAPI?.log?.(entry)?.catch?.((sendErr: unknown) => console.error('[logger] could not reach the system log', sendErr));
   } catch (logErr) {
     console.error('[logger] failed to log', scope, message, logErr);
   }

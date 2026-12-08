@@ -14,7 +14,7 @@ describe('Antigravity usage bar', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-14T11:51:58Z')); // 1 h before the Gemini weekly reset
     off = vi.fn();
-    window.electronAPI = {
+    window.yanoteAPI = {
       agyUsage: vi.fn().mockResolvedValue(gemini),
       onAgyEvent: vi.fn((cb) => { emit = cb; return off; }),
     } as any;
@@ -29,7 +29,7 @@ describe('Antigravity usage bar', () => {
     expect(screen.queryByTestId('agy-usage-5h')).not.toBeInTheDocument();
     expect(screen.getByTestId('antigravity-usage').title).toContain('Uso de Antigravity · Gemini Models');
     expect(screen.getByTestId('antigravity-usage').title).toContain('se reinicia');
-    expect(window.electronAPI!.agyUsage).toHaveBeenCalledWith('gemini-tab', false);
+    expect(window.yanoteAPI!.agyUsage).toHaveBeenCalledWith('gemini-tab', false);
   });
 
   it('refreshes after replies and switches quota groups when the model changes', async () => {
@@ -37,8 +37,8 @@ describe('Antigravity usage bar', () => {
     await advance();
     act(() => emit({ id: 'a1', type: 'message', message: { type: 'result' } }));
     await advance();
-    expect(window.electronAPI!.agyUsage).toHaveBeenLastCalledWith('a1', true);
-    vi.mocked(window.electronAPI!.agyUsage!).mockResolvedValue(claude);
+    expect(window.yanoteAPI!.agyUsage).toHaveBeenLastCalledWith('a1', true);
+    vi.mocked(window.yanoteAPI!.agyUsage!).mockResolvedValue(claude);
     act(() => emit({ id: 'a1', type: 'applied_settings', model: 'claude-sonnet', effort: null }));
     expect(screen.queryByTestId('agy-usage-week')).not.toBeInTheDocument();
     await advance();
@@ -48,13 +48,13 @@ describe('Antigravity usage bar', () => {
 
   it('never leaks usage across tabs or accepts a response for an old model', async () => {
     let finish!: (value: any) => void;
-    vi.mocked(window.electronAPI!.agyUsage!).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    vi.mocked(window.yanoteAPI!.agyUsage!).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const { rerender } = render(<Probe id="a1" />);
     await advance();
     act(() => emit({ id: 'a1', type: 'applied_settings', model: 'claude-sonnet', effort: null }));
     await act(async () => finish(gemini));
     expect(screen.queryByTestId('agy-usage-week')).not.toBeInTheDocument();
-    vi.mocked(window.electronAPI!.agyUsage!).mockResolvedValue(claude);
+    vi.mocked(window.yanoteAPI!.agyUsage!).mockResolvedValue(claude);
     await advance();
     expect(screen.getByTestId('agy-usage-week')).toHaveTextContent('53%');
     rerender(<Probe id="a2" />);
@@ -65,22 +65,22 @@ describe('Antigravity usage bar', () => {
   it('does not poll without an Antigravity tab and stops polling after leaving it', async () => {
     const { rerender } = render(<Probe />);
     await advance();
-    expect(window.electronAPI!.agyUsage).not.toHaveBeenCalled();
+    expect(window.yanoteAPI!.agyUsage).not.toHaveBeenCalled();
     rerender(<Probe id="a1" />);
     await advance();
     rerender(<Probe />);
     await act(async () => { await vi.advanceTimersByTimeAsync(130000); });
-    expect(window.electronAPI!.agyUsage).toHaveBeenCalledTimes(1);
+    expect(window.yanoteAPI!.agyUsage).toHaveBeenCalledTimes(1);
   });
 
   it('reports unavailable quota honestly and marks the last successful reading when refresh fails', async () => {
-    vi.mocked(window.electronAPI!.agyUsage!).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(window.yanoteAPI!.agyUsage!).mockRejectedValueOnce(new Error('offline'));
     render(<Probe id="a1" />);
     await advance();
     expect(screen.getByText('Uso no disponible')).toBeInTheDocument();
     act(() => emit({ id: 'a1', type: 'message', message: { type: 'result' } }));
     await advance();
-    vi.mocked(window.electronAPI!.agyUsage!).mockResolvedValueOnce({ success: false, error: 'offline' });
+    vi.mocked(window.yanoteAPI!.agyUsage!).mockResolvedValueOnce({ success: false, error: 'offline' });
     act(() => emit({ id: 'a1', type: 'message', message: { type: 'result' } }));
     await advance();
     expect(screen.getByTestId('agy-usage-week')).toHaveTextContent('⏳ 1h');

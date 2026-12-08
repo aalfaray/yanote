@@ -1,5 +1,5 @@
 import { t, getLanguage } from './i18n';
-import type { SavedIdea } from '../types/electron';
+import type { SavedIdea } from '../types/desktop';
 
 export const MAX_IDEAS = 200;
 export const MAX_IDEA_LENGTH = 20000;

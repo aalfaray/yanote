@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { toSavedTabs, restoreTab } from '../../src/lib/session';
 import { historyItems } from '../../src/lib/claudeChat';
-import type { TabItem } from '../../src/types/electron';
+import type { TabItem } from '../../src/types/desktop';
 
 vi.mock('../../src/components/Editor', () => ({ Editor: ({ markdown }: any) => <textarea data-testid="editor" readOnly value={markdown} /> }));
 vi.mock('../../src/components/TerminalView', () => ({ TerminalView: ({ tabId, cwd, shell }: any) => <div data-testid={`term-${tabId}`} data-cwd={cwd} data-shell={shell} /> }));
@@ -82,7 +82,7 @@ describe('chat history from a saved conversation', () => {
 
 describe('App: opens with the tabs of last time', () => {
   beforeEach(() => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({
         notesPath: '/n',
         welcomeSeen: true,
@@ -99,16 +99,16 @@ describe('App: opens with the tabs of last time', () => {
   });
 
   it.each(['', 'pending changes'])('restores pending text %j even when the file is missing', async (content) => {
-    window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({
+    window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({
       openTabs: [{ kind: 'note', path: '/missing.md', title: 'missing.md', content, isDirty: true }],
       activeTabIndex: 0,
     });
-    window.electronAPI!.readFile = vi.fn().mockResolvedValue({ success: false });
+    window.yanoteAPI!.readFile = vi.fn().mockResolvedValue({ success: false });
     render(<App />);
     await screen.findAllByText('missing.md');
     expect(screen.getByTestId('editor')).toHaveValue(content);
     expect(screen.getByText(/Sin guardar/i)).toBeInTheDocument();
-    expect(window.electronAPI!.readFile).not.toHaveBeenCalled();
+    expect(window.yanoteAPI!.readFile).not.toHaveBeenCalled();
   });
 
   it('restores notes, unsaved notes, terminals and chats in order, with the same active tab', async () => {
@@ -126,19 +126,19 @@ describe('App: opens with the tabs of last time', () => {
     fireEvent.click(screen.getAllByText('plan.md')[0]);
     expect(screen.getByTestId('editor')).toHaveValue('# Plan');
     expect(screen.getByText(/Sin guardar/i)).toBeInTheDocument();
-    expect(window.electronAPI!.readFile).not.toHaveBeenCalledWith('C:\\p\\plan.md');
+    expect(window.yanoteAPI!.readFile).not.toHaveBeenCalledWith('C:\\p\\plan.md');
   });
 
   it('keeps the browsed folder across tab switches and reopening, and starts Claude there', async () => {
-    window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({
+    window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({
       language: 'es', explorerOpen: true, explorerFolder: 'D:\\work',
       openTabs: [{ kind: 'note', path: 'C:\\p\\plan.md', title: 'plan.md', content: 'pending', isDirty: true }],
     });
-    window.electronAPI!.treeList = vi.fn(async (folder) => ({ success: true, entries: folder === 'D:\\work' ? [{ name: 'project', path: 'D:\\work\\project', isDir: true }] : [] }));
+    window.yanoteAPI!.treeList = vi.fn(async (folder) => ({ success: true, entries: folder === 'D:\\work' ? [{ name: 'project', path: 'D:\\work\\project', isDir: true }] : [] }));
     render(<App />);
     fireEvent.doubleClick(await screen.findByText('project'));
     await waitFor(() => expect(screen.getByTestId('explorer-location')).toHaveAttribute('title', 'D:\\work\\project'));
-    expect(window.electronAPI!.saveAppConfig).toHaveBeenCalledWith({ explorerFolder: 'D:\\work\\project' });
+    expect(window.yanoteAPI!.saveAppConfig).toHaveBeenCalledWith({ explorerFolder: 'D:\\work\\project' });
     fireEvent.click(screen.getByRole('button', { name: 'Abrir Claude aquí' }));
     const chat = await screen.findByTestId(/^chat-claude-/);
     expect(chat).toHaveAttribute('data-cwd', 'D:\\work\\project');
@@ -150,15 +150,15 @@ describe('App: opens with the tabs of last time', () => {
     expect(await screen.findByTestId('explorer-location')).toHaveAttribute('title', 'D:\\work\\project');
     fireEvent.click(screen.getByRole('button', { name: 'Seguir la carpeta de la pestaña activa' }));
     await waitFor(() => expect(screen.getByTestId('explorer-location')).toHaveAttribute('title', 'C:\\p'));
-    expect(window.electronAPI!.saveAppConfig).toHaveBeenCalledWith({ explorerFolder: null });
+    expect(window.yanoteAPI!.saveAppConfig).toHaveBeenCalledWith({ explorerFolder: null });
   });
 
   it('opens chats and terminals from the + menu in the folder picked in the explorer, without moving it', async () => {
-    window.electronAPI!.getAppConfig = vi.fn().mockResolvedValue({
+    window.yanoteAPI!.getAppConfig = vi.fn().mockResolvedValue({
       language: 'es', explorerOpen: true,
       openTabs: [{ kind: 'note', path: 'C:\\p\\plan.md', title: 'plan.md', content: 'pending', isDirty: true }],
     });
-    window.electronAPI!.treeList = vi.fn(async (folder) => ({ success: true, entries: folder === 'C:\\p' ? [{ name: 'api', path: 'C:\\p\\api', isDir: true }] : [] }));
+    window.yanoteAPI!.treeList = vi.fn(async (folder) => ({ success: true, entries: folder === 'C:\\p' ? [{ name: 'api', path: 'C:\\p\\api', isDir: true }] : [] }));
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('explorer-location')).toHaveAttribute('title', 'C:\\p'));
     fireEvent.click(await screen.findByText('api'));

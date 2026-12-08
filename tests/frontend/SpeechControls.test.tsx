@@ -73,7 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   delete (window as any).speechSynthesis;
   delete (globalThis as any).SpeechSynthesisUtterance;
-  delete (window as any).electronAPI;
+  delete (window as any).yanoteAPI;
 });
 
 const openMenu = () => {
@@ -159,7 +159,7 @@ describe('Text to speech controls', () => {
     synth.getVoices.mockImplementation(() => []);
     let emit: (e: any) => void = () => {};
     const ttsSpeak = vi.fn().mockResolvedValue({ success: true });
-    (window as any).electronAPI = {
+    (window as any).yanoteAPI = {
       ttsSpeak,
       ttsStop: vi.fn().mockResolvedValue(true),
       onTtsEvent: (cb: (e: any) => void) => {

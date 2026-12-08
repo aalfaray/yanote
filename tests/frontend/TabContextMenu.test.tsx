@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TabContextMenu } from '../../src/components/ui/TabContextMenu';
-import type { TabItem } from '../../src/types/electron';
+import type { TabItem } from '../../src/types/desktop';
 
 describe('Frontend: TabContextMenu (20% Happy / 80% Destructive)', () => {
   const dummyTab: TabItem = {

@@ -51,11 +51,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 }) => {
   useLanguage();
   const handleMinimize = () => {
-    window.electronAPI?.minimize();
+    window.yanoteAPI?.minimize();
   };
 
   const handleMaximize = () => {
-    window.electronAPI?.maximize();
+    window.yanoteAPI?.maximize();
   };
 
   const handleClose = () => {
@@ -63,7 +63,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       onRequestClose();
       return;
     }
-    window.electronAPI?.close();
+    window.yanoteAPI?.close();
   };
 
   return (

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import english from '../../electron/locales/en.json';
+import english from '../locales/en.json';
 
 export type Language = 'es' | 'en';
 export type LanguagePreference = Language | 'auto';

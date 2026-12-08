@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TabBar } from '../../src/components/TabBar';
-import type { TabItem } from '../../src/types/electron';
+import type { TabItem } from '../../src/types/desktop';
 
 describe('Frontend: TabBar (Orca Style) (20% Happy / 80% Destructive)', () => {
   const sampleTabs: TabItem[] = [
@@ -72,7 +72,7 @@ describe('Frontend: TabBar (Orca Style) (20% Happy / 80% Destructive)', () => {
   });
 
   // --- 80% DESTRUCTIVE / CHAOS / ADVERSARIAL TESTS ---
-  it('[CHAOS 1/8] prevents closing tab when only one tab exists', () => {
+  it('[CHAOS 1/8] lets the last remaining tab be closed too', () => {
     const singleTab: TabItem[] = [
       { id: 'only-one', title: 'Only.md', path: null, content: '', isDirty: false },
     ];
@@ -89,8 +89,8 @@ describe('Frontend: TabBar (Orca Style) (20% Happy / 80% Destructive)', () => {
       />
     );
 
-    expect(screen.queryByTitle(/Cerrar pestaña/i)).not.toBeInTheDocument();
-    expect(onCloseTab).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle(/Cerrar pestaña/i));
+    expect(onCloseTab).toHaveBeenCalledWith('only-one');
   });
 
   it('[CHAOS 2/8] shows dirty indicator only on tabs with unsaved changes', () => {

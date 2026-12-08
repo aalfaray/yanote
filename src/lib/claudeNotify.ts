@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import type { ClaudeEvent } from '../types/electron';
+import type { ClaudeEvent } from '../types/desktop';
 
 export interface ChatNotification {
   title: string;

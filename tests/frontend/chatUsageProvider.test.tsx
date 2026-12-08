@@ -13,7 +13,7 @@ vi.mock('../../src/components/ClaudeUsageMeter', async (importOriginal) => ({
 describe('App: usage belongs to the chat provider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({
         openTabs: [
           { kind: 'claude', title: 'Claude Code' },
@@ -51,7 +51,7 @@ describe('App: usage belongs to the chat provider', () => {
   });
 
   it.each(['antigravity', 'codex'] as const)('does not request Claude quota for a session containing only %s', async (provider) => {
-    vi.mocked(window.electronAPI!.getAppConfig).mockResolvedValue({
+    vi.mocked(window.yanoteAPI!.getAppConfig).mockResolvedValue({
       notesPath: '/notes',
       openTabs: [{ kind: 'claude', title: provider, provider }],
     });

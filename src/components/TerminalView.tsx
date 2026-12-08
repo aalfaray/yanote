@@ -4,7 +4,7 @@ import { Volume2 } from 'lucide-react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
-import type { TerminalShell } from '../types/electron';
+import type { TerminalShell } from '../types/desktop';
 import { pasteFromClipboard } from '../lib/terminalPaste';
 import { registerTerminal } from '../lib/terminalRegistry';
 import { logError, logWarn } from '../lib/logger';
@@ -132,7 +132,7 @@ export const TerminalView: React.FC<TerminalViewProps> =({ tabId, shell, isActiv
 
   useEffect(() => {
     const container = containerRef.current;
-    const api = window.electronAPI;
+    const api = window.yanoteAPI;
     if (!container) return;
     let cancelled = false;
     setStarting(true);
@@ -159,7 +159,7 @@ export const TerminalView: React.FC<TerminalViewProps> =({ tabId, shell, isActiv
 
     if (!api?.termCreate) {
       setStarting(false);
-      term.writeln(t("La terminal solo está disponible en la app de escritorio (Electron)."));
+      term.writeln(t("La terminal solo está disponible en la app de escritorio."));
       return () => {
         term.dispose();
         termRef.current = null;

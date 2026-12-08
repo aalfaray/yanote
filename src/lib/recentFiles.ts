@@ -1,5 +1,5 @@
 import { t, getLanguage } from './i18n';
-import type { RecentFile } from '../types/electron';
+import type { RecentFile } from '../types/desktop';
 
 export type { RecentFile };
 

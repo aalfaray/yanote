@@ -1,7 +1,8 @@
 import { t, useLanguage } from '../lib/i18n';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Plus, X, FileText, Check, ChevronLeft, ChevronRight, ChevronDown, Pin, SquareTerminal, Terminal, FolderOpen, Sparkles, Orbit, Bot } from 'lucide-react';
-import type { ChatProvider, TabItem, TerminalShell } from '../types/electron';
+import { Plus, X, FileText, Check, ChevronLeft, ChevronRight, ChevronDown, Pin, SquareTerminal, Terminal, FolderOpen } from 'lucide-react';
+import { AgentLogo } from './ui/AgentLogo';
+import type { ChatProvider, TabItem, TerminalShell } from '../types/desktop';
 import { TabContextMenu } from './ui/TabContextMenu';
 import { FAST_SCROLL_MULTIPLIER } from '../lib/fastScroll';
 
@@ -244,11 +245,11 @@ export const TabBar: React.FC<TabBarProps> = ({
                   />
                 </span>
               ) : tab.kind === 'claude' && tab.provider === 'codex' ? (
-                <Bot size={12} strokeWidth={1.75} className="shrink-0 text-foreground" />
+                <AgentLogo provider="codex" size={12} />
               ) : tab.kind === 'claude' && tab.provider === 'antigravity' ? (
-                <Orbit size={12} strokeWidth={1.75} className="shrink-0 text-[#4285F4]" />
+                <AgentLogo provider="antigravity" size={12} />
               ) : tab.kind === 'claude' ? (
-                <Sparkles size={12} strokeWidth={1.75} className="shrink-0 text-[#D97757]" />
+                <AgentLogo provider="claude" size={12} />
               ) : tab.kind === 'terminal' ? (
                 <SquareTerminal size={12} strokeWidth={1.75} className="shrink-0 text-foreground/70 dark:text-muted-foreground" />
               ) : (
@@ -297,8 +298,8 @@ export const TabBar: React.FC<TabBarProps> = ({
                 />
               )}
 
-              {/* Close Button: Hidden if tab is pinned or only 1 tab */}
-              {tabs.length > 1 && !tab.isPinned && !isEditing && (
+              {/* Close Button: every tab can be closed, the last one too (pinned tabs: unpin first) */}
+              {!tab.isPinned && !isEditing && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -367,13 +368,13 @@ export const TabBar: React.FC<TabBarProps> = ({
                 : []),
               ...(onNewClaude
                 ? [
-                    { key: 'claude', label: t("Chat con Claude"), hint: 'AI', icon: <Sparkles size={14} strokeWidth={1.75} className="text-[#D97757]" />, action: () => onNewClaude('claude') },
-                    { key: 'codex', label: t("Chat con Codex"), hint: 'AI', icon: <Bot size={14} strokeWidth={1.75} />, action: () => onNewClaude('codex') },
+                    { key: 'claude', label: t("Chat con Claude"), hint: 'AI', icon: <AgentLogo provider="claude" size={14} />, action: () => onNewClaude('claude') },
+                    { key: 'codex', label: t("Chat con Codex"), hint: 'AI', icon: <AgentLogo provider="codex" size={14} />, action: () => onNewClaude('codex') },
                     {
                       key: 'antigravity',
                       label: t("Chat con Antigravity"),
                       hint: 'Gemini',
-                      icon: <Orbit size={14} strokeWidth={1.75} className="text-[#4285F4]" />,
+                      icon: <AgentLogo provider="antigravity" size={14} />,
                       action: () => onNewClaude('antigravity'),
                     },
                   ]

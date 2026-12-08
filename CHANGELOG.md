@@ -1,5 +1,14 @@
 # Cambios de yanote
 
+## Próxima versión (2.0.0)
+
+- yanote ya no usa Electron: el programa está escrito en Go con Wails (WebView2). El portable pasa de más de 150 MB a unos 17 MB y usa mucha menos memoria.
+- El instalador es solo para tu usuario y nunca pide permisos de administrador. Al actualizar desde la 1.x quita la versión anterior y conserva tus notas y ajustes.
+- Todos los chats empiezan en Acceso total: el agente trabaja sin pedir permiso (Antigravity: modo Auto). Se puede bajar en cada chat.
+- Las pestañas de chat toman el nombre del tema que estás tratando.
+- Se pueden cerrar todas las pestañas, también la última.
+- Cada agente se muestra con su logo, y yanote estrena logo propio.
+
 ## v1.8.0
 
 - Chat con Codex desde «+ NUEVA»: inicio de sesión, imágenes, elección de modelo y esfuerzo de razonamiento, y conversaciones que se retoman tras reiniciar. Permisos: Solo lectura, Editar carpeta o Acceso total.

@@ -26,3 +26,9 @@ playwright-report
 *.njsproj
 *.sln
 *.sw?
+
+# Go (Wails) build output
+dist-go/
+build/bin/
+build/wailsjs/
+package.json.md5

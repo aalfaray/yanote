@@ -12,7 +12,7 @@ describe('Antigravity session lifecycle', () => {
       agySend: vi.fn().mockResolvedValue({ success: true }),
       onAgyEvent: vi.fn((cb: any) => { emit = cb; return () => {}; }),
     };
-    window.electronAPI = api;
+    window.yanoteAPI = api;
   });
 
   it('waits for startup before sending, including with Enter', async () => {

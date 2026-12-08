@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { UpdateNotice } from '../../src/components/UpdateNotice';
-import type { UpdateEvent } from '../../src/types/electron';
+import type { UpdateEvent } from '../../src/types/desktop';
 
 let emit: (e: UpdateEvent) => void;
 const api = {
@@ -16,12 +16,12 @@ const api = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  (window as any).electronAPI = api;
+  (window as any).yanoteAPI = api;
   Object.values(api).forEach((f) => f.mockClear());
 });
 afterEach(() => {
   vi.useRealTimers();
-  delete (window as any).electronAPI;
+  delete (window as any).yanoteAPI;
 });
 
 const available = (version = '1.1.0'): UpdateEvent => ({

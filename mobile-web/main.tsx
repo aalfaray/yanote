@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { connectBridge, type Bridge, type BridgeInit } from './bridge';
-import type { MobileChatItem, MobileChatSnapshot, MobileChatTab, MobileNoteFile } from '../src/types/electron';
+import type { MobileChatItem, MobileChatSnapshot, MobileChatTab, MobileNoteFile } from '../src/types/desktop';
 import { NotesList, NoteView } from './notes';
 import './styles.css';
 

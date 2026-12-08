@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RecentFilesDrawer } from '../../src/components/RecentFilesDrawer';
 import { SettingsModal } from '../../src/components/SettingsModal';
-import type { RecentFile } from '../../src/types/electron';
+import type { RecentFile } from '../../src/types/desktop';
 
 describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
   const sampleRecent: RecentFile[] = [
@@ -28,7 +28,7 @@ describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
   };
 
   beforeEach(() => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({
         notesPath: '/notes',
         darkMode: false,
@@ -62,7 +62,7 @@ describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
     );
 
     await waitFor(() => {
-      expect(window.electronAPI?.getAppConfig).toHaveBeenCalled();
+      expect(window.yanoteAPI?.getAppConfig).toHaveBeenCalled();
     });
     expect(screen.getByText(/Modo oscuro/i)).toBeInTheDocument();
     expect(screen.queryByText(/Carpeta de Notas/i)).not.toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
     );
 
     await waitFor(() => {
-      expect(window.electronAPI?.getAppConfig).toHaveBeenCalled();
+      expect(window.yanoteAPI?.getAppConfig).toHaveBeenCalled();
     });
     expect(screen.queryByText(/github/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/ghp_/i)).not.toBeInTheDocument();
@@ -125,12 +125,12 @@ describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
     expect(onSaved).toHaveBeenCalledTimes(1);
-    const saved = (window.electronAPI?.saveAppConfig as any).mock.calls[0][0];
+    const saved = (window.yanoteAPI?.saveAppConfig as any).mock.calls[0][0];
     expect(saved).toEqual({ darkMode: false, notifyClaude: true, language: 'auto' });
   });
 
   it('[CHAOS 5/6] SettingsModal displays error banner if saving config fails', async () => {
-    (window.electronAPI?.saveAppConfig as any).mockRejectedValueOnce(new Error('Disco lleno'));
+    (window.yanoteAPI?.saveAppConfig as any).mockRejectedValueOnce(new Error('Disco lleno'));
 
     render(
       <SettingsModal
@@ -141,7 +141,7 @@ describe('Frontend: Modals & Drawers (20% Happy / 80% Destructive)', () => {
     );
 
     await waitFor(() => {
-      expect(window.electronAPI?.getAppConfig).toHaveBeenCalled();
+      expect(window.yanoteAPI?.getAppConfig).toHaveBeenCalled();
     });
     const saveButton = screen.getByRole('button', { name: 'Guardar Ajustes' });
     await waitFor(() => expect(saveButton).toBeEnabled());

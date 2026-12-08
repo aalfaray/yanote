@@ -12,7 +12,7 @@ const Harness = () => {
 function setup() {
   let emit!: (context: any) => void;
   const replace = vi.fn().mockResolvedValue(true);
-  window.electronAPI = { onSpellingContext: vi.fn((cb) => { emit = cb; return () => {}; }), replaceMisspelling: replace } as any;
+  window.yanoteAPI = { onSpellingContext: vi.fn((cb) => { emit = cb; return () => {}; }), replaceMisspelling: replace } as any;
   render(<Harness />);
   fireEvent.contextMenu(screen.getByLabelText('Draft'), { clientX: 30, clientY: 50 });
   act(() => emit({ requestId: 1, x: 30, y: 50, word: 'escripta', suggestions: ['escrita', 'escrito'] }));

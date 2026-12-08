@@ -1,9 +1,9 @@
 import { t, getLanguage } from './i18n';
-import type { ClaudeEvent, ClaudePermissionRequest, ClaudeSlashCommand, ClaudeModelInfo, ClaudeEffortLevel, ChatModeInfo } from '../types/electron';
+import type { ClaudeEvent, ClaudePermissionRequest, ClaudeSlashCommand, ClaudeModelInfo, ClaudeEffortLevel, ChatModeInfo } from '../types/desktop';
 
 /**
  * Turns the Agent SDK's message stream into a chat transcript.
- * Pure (state in, state out) so it can be unit-tested without Electron.
+ * Pure (state in, state out) so it can be unit-tested without the desktop app.
  */
 
 

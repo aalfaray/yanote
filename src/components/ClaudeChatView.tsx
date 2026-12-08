@@ -17,16 +17,16 @@ import {
   Copy,
   CircleAlert,
   ListTodo,
-  Sparkles,
   ClipboardCopy,
   Download,
   UserRound,
   ChevronDown,
-  Bot,
 } from 'lucide-react';
-import type { ChatPin, ChatProvider, ClaudeEffortLevel, ClaudeImageInput, ClaudePermissionMode, ClaudePermissionRequest } from '../types/electron';
+import { AgentLogo } from './ui/AgentLogo';
+import type { ChatPin, ChatProvider, ClaudeEffortLevel, ClaudeImageInput, ClaudePermissionMode, ClaudePermissionRequest } from '../types/desktop';
 import { getChatBackend, PROVIDER_LABELS } from '../lib/chatBackends';
-import { loadChatPrefs, saveChatPrefs, loadEffortByModel, saveEffortByModel } from '../lib/claudeChatPrefs';
+import { claudeTitle, topicFromMessage } from '../lib/chatTitle';
+import { DEFAULT_CHAT_MODE, loadChatPrefs, saveChatPrefs, loadEffortByModel, saveEffortByModel } from '../lib/claudeChatPrefs';
 import { copyText } from '../lib/clipboard';
 import { logError } from '../lib/logger';
 import { pickAccountWithQuota } from '../lib/claudeUsage';
@@ -69,6 +69,8 @@ interface ClaudeChatViewProps {
   /** Called once Claude reports its session id (used to resume after a restart) */
 
   onSessionId?: (sessionId: string) => void;
+  /** Title for the tab from the chat's topic (first message; Claude refines it) */
+  onTopic?: (title: string) => void;
   resumeSessionId?: string;
   /** Opens Claude Code's own sign-in (`claude auth login`) for that account */
 
@@ -470,6 +472,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   cwd,
   isActive,
   onSessionId,
+  onTopic,
   resumeSessionId,
   onLogin,
   onProviderLogin,
@@ -487,12 +490,12 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
 
 ` : '');
   const [images, setImages] = useState<(ClaudeImageInput & { url: string })[]>([]);
-  // Claude's last mode/model carry over to new chats; other agents have their own sets
+  // Every chat starts in full access; Claude's last model carries over to new chats
   const isClaude = provider === 'claude';
-  const [mode, setMode] = useState<string>(() => (isClaude ? loadChatPrefs().mode : undefined) ?? (provider === 'codex' ? 'read-only' : 'default'));
+  const [mode, setMode] = useState<string>(() => DEFAULT_CHAT_MODE[provider]);
   const [cmdIndex, setCmdIndex] = useState(0);
   const [starting, setStarting] = useState(true);
-  const [historyLoading, setHistoryLoading] = useState(Boolean(resumeSessionId && (provider === 'claude' ? window.electronAPI?.claudeHistory : provider === 'codex' ? window.electronAPI?.codexHistory : false)));
+  const [historyLoading, setHistoryLoading] = useState(Boolean(resumeSessionId && (provider === 'claude' ? window.yanoteAPI?.claudeHistory : provider === 'codex' ? window.yanoteAPI?.codexHistory : false)));
   const [restartKey, setRestartKey] = useState(0);
   const [selectedModel, setSelectedModel] = useState(() => (isClaude ? loadChatPrefs().model : undefined) ?? '');
   // Read by the start effect: a restarted process (Reanudar, other account) keeps the picked model
@@ -503,6 +506,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const sessionIdRef = useRef<string | undefined>(resumeSessionId);
+  const titledRef = useRef(false);
   const executableRef = useRef<string | undefined>(undefined);
   // Which executable this chat runs, for the file explorer's agent list
   const [launch, setLaunch] = useState<{ executable?: string; source?: 'user' | 'bundled' | 'sdk' }>({});
@@ -512,7 +516,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const [accountName, setAccountName] = useState(t("Principal"));
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [claudeDefaults, setClaudeDefaults] = useState<ClaudeDefaults | null>(null);
-  const [defaultsLoading, setDefaultsLoading] = useState(Boolean(provider === 'claude' && window.electronAPI?.claudeDefaults));
+  const [defaultsLoading, setDefaultsLoading] = useState(Boolean(provider === 'claude' && window.yanoteAPI?.claudeDefaults));
   const [accountReadyId, setAccountReadyId] = useState<string | null>(null);
   // Automatic account change when the limit is hit: accounts already tried for the current message,
   // and what to send once the other account's session is up
@@ -525,20 +529,20 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
   const speech = useSpeech();
   // Right-click > "Leer en voz alta" on a selection of this tab
   useReadAloudRequests(tabId, speech.play);
-  const api = window.electronAPI;
+  const api = window.yanoteAPI;
   const backend = useMemo(() => getChatBackend(api, provider), [api, provider]);
   const agentName = PROVIDER_LABELS[provider];
   // Claude's modes are built in; Antigravity reports its own
   const modes = state.modes?.length && !isClaude
     ? state.modes.map((m) => ({ value: m.id, label: provider === 'codex' ? t(m.name) : m.name, hint: provider === 'codex' ? t(m.description || m.name) : m.description || m.name }))
-    : provider === 'codex' ? [{ value: 'read-only', label: t("Solo lectura"), hint: '' }] : getModes();
+    : provider === 'codex' ? [{ value: 'danger-full-access', label: t("Acceso total"), hint: '' }] : getModes();
 
   // Start (or resume) the agent process for this tab
   useEffect(() => {
     if (!backend) {
       dispatch({
         type: 'notice',
-        text: api ? t("Esta versión de yanote no incluye el chat con {0}.", [agentName]) : t("El chat con {0} solo está disponible en la app de escritorio (Electron).", [agentName]),
+        text: api ? t("Esta versión de yanote no incluye el chat con {0}.", [agentName]) : t("El chat con {0} solo está disponible en la app de escritorio.", [agentName]),
         tone: 'error',
       });
       setStarting(false);
@@ -829,12 +833,19 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
     try {
       const res = await backend.send(tabId, payload);
       if (!res.success) throw new Error(res.error || t("No se pudo enviar el mensaje"));
+      // The first message of a new chat names the tab after its topic
+      if (!titledRef.current && !resumeSessionId && text) {
+        titledRef.current = true;
+        const quick = topicFromMessage(text);
+        if (quick) onTopic?.(quick);
+        if (isClaude) void claudeTitle(tabId, text).then((title) => { if (title) onTopic?.(title); });
+      }
     } catch (err) {
       dispatch({ type: 'event', event: { id: tabId, type: 'error', error: err instanceof Error ? err.message : String(err) } });
       setDraft((current) => current || text);
       setImages((current) => current.length ? current : images);
     }
-  }, [draft, images, backend, tabId, starting, state.ended, isClaude, provider, onProviderLogin, setDraft, resetDraft]);
+  }, [draft, images, backend, tabId, starting, state.ended, isClaude, provider, onProviderLogin, setDraft, resetDraft, resumeSessionId, onTopic]);
 
   const interrupt = useCallback(() => {
     backend?.interrupt(tabId);
@@ -1046,7 +1057,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
     >
       {/* Session strip */}
       <div className="h-8 shrink-0 flex items-center gap-1.5 px-2 border-b border-border text-[10.5px] font-semibold overflow-hidden whitespace-nowrap">
-        {provider === 'codex' ? <Bot size={13} strokeWidth={1.75} className="shrink-0" /> : <Sparkles size={13} strokeWidth={1.75} className="shrink-0 text-[#D97757]" />}
+        <AgentLogo provider={provider} size={13} />
         {/* Full working folder; when it doesn't fit it trims from the left so the folder name stays visible */}
         <span className="truncate min-w-0 [direction:rtl] text-left" title={cwdPath || agentName} data-testid="claude-cwd">
           <bdi dir="ltr">{cwdPath || agentName}</bdi>
@@ -1153,7 +1164,7 @@ export const ClaudeChatView: React.FC<ClaudeChatViewProps> = ({
           )}
           {visible.length === 0 && !starting && !historyLoading && (
             <div className="pt-10 text-center space-y-2">
-              {provider === 'codex' ? <Bot size={28} strokeWidth={2} className="mx-auto" /> : <Sparkles size={28} strokeWidth={2} className="mx-auto text-[#D97757]" />}
+              <AgentLogo provider={provider} size={28} className="mx-auto" />
               <div className="text-sm font-semibold">{t("¿En qué te ayudo?")}</div>
               <div className="text-[11px] opacity-60">
                 {t("Trabaja en")}{' '}<span className="font-mono">{state.cwd || cwd || t("la carpeta de notas")}</span>{provider !== 'codex' && <>{t(". Escribe")}{' '}<span className="font-mono">/</span> {' '}{t("para ver comandos.")}</>}</div>

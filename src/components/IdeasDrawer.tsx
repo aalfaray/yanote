@@ -4,7 +4,7 @@ import { Search, Lightbulb, Send, ClipboardPaste, Copy, Trash2, Check } from 'lu
 import { Modal } from './ui/Modal';
 import { foldChar } from '../lib/domSearch';
 import { formatIdeaDate } from '../lib/ideas';
-import type { SavedIdea } from '../types/electron';
+import type { SavedIdea } from '../types/desktop';
 import { LoadingSkeleton } from './ui/Skeleton';
 
 interface IdeasDrawerProps {

@@ -1,5 +1,5 @@
 import { t, useLanguage } from '../lib/i18n';
-import type { AntigravityUsage } from '../types/electron';
+import type { AntigravityUsage } from '../types/desktop';
 import { describeWindow } from '../lib/claudeUsage';
 import { UsageWindowMeter } from './ClaudeUsageMeter';
 import { LoadingSkeleton } from './ui/Skeleton';

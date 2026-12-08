@@ -1,11 +1,11 @@
 import { t } from '../lib/i18n';
 import { useEffect, useState } from 'react';
-import type { AntigravityUsage } from '../types/electron';
+import type { AntigravityUsage } from '../types/desktop';
 
 export function useAntigravityUsage(tabId?: string): AntigravityUsage | null {
   const [result, setResult] = useState<{ id: string; usage: AntigravityUsage } | null>(null);
   useEffect(() => {
-    const api = window.electronAPI;
+    const api = window.yanoteAPI;
     if (!tabId || !api?.agyUsage) return;
     let cancelled = false;
     let revision = 0;
@@ -44,7 +44,7 @@ export function useAntigravityUsage(tabId?: string): AntigravityUsage | null {
       off?.();
     };
   }, [tabId]);
-  if (tabId && !window.electronAPI?.agyUsage) return { success: false, error: t("Reinicia yanote para activar la consulta de cuota de Antigravity.") };
+  if (tabId && !window.yanoteAPI?.agyUsage) return { success: false, error: t("Reinicia yanote para activar la consulta de cuota de Antigravity.") };
   return result && result.id === tabId ? result.usage : null;
 }
 

@@ -13,7 +13,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }));
 describe('Terminal initial loading', () => {
   it.each([true, false])('ends the skeleton when process creation succeeds=%s', async (success) => {
     let finish!: (value: any) => void;
-    window.electronAPI = { termCreate: vi.fn(() => new Promise((resolve) => { finish = resolve; })) } as any;
+    window.yanoteAPI = { termCreate: vi.fn(() => new Promise((resolve) => { finish = resolve; })) } as any;
     render(<TerminalView tabId="t1" shell="powershell" isActive isDarkMode={false} />);
     expect(screen.getByRole('status', { name: 'Iniciando terminal' })).toBeInTheDocument();
     await act(async () => finish({ success, error: success ? undefined : 'shell failed' }));
@@ -21,7 +21,7 @@ describe('Terminal initial loading', () => {
   });
 
   it('ends loading and reports a rejected process-creation request', async () => {
-    window.electronAPI = { termCreate: vi.fn().mockRejectedValue(new Error('IPC failed')) } as any;
+    window.yanoteAPI = { termCreate: vi.fn().mockRejectedValue(new Error('IPC failed')) } as any;
     render(<TerminalView tabId="t1" shell="powershell" isActive isDarkMode={false} />);
     expect(await screen.findByText('No se pudo iniciar la terminal')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Iniciando terminal' })).not.toBeInTheDocument();

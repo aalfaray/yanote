@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TabBar } from '../../src/components/TabBar';
-import type { TabItem } from '../../src/types/electron';
+import type { TabItem } from '../../src/types/desktop';
 
 const tabs: TabItem[] = [
   { id: '1', title: 'Bienvenido.md', path: null, content: '', isDirty: false },

@@ -15,7 +15,7 @@ import {
   type ChatState,
   type ChatAction,
 } from '../../src/lib/claudeChat';
-import type { ClaudeEvent } from '../../src/types/electron';
+import type { ClaudeEvent } from '../../src/types/desktop';
 
 const msg = (message: Record<string, unknown>): ChatAction => ({ type: 'event', event: { id: 'c', type: 'message', message } });
 const ev = (event: Record<string, unknown>): ChatAction => ({ type: 'event', event: { id: 'c', ...event } as ClaudeEvent });

@@ -23,7 +23,7 @@ describe('chat tabs on the phone (Orca Mobile)', () => {
       mobileActionResult: vi.fn(),
       onMobileAction: vi.fn((cb: any) => { phone = cb; return () => {}; }),
     };
-    window.electronAPI = api;
+    window.yanoteAPI = api;
     uninstall = installMobileActions();
   });
   afterEach(() => uninstall());

@@ -21,7 +21,7 @@ const settingsProps = { isOpen: true, onClose: vi.fn(), onConfigChanged: vi.fn()
 describe('Initial content skeletons', () => {
   it('keeps the editor placeholder until the saved session is loaded, then reveals the pending text', async () => {
     const config = deferred<any>();
-    window.electronAPI = { getAppConfig: vi.fn(() => config.promise), saveAppConfig: vi.fn().mockResolvedValue({}), getNotesPath: vi.fn().mockResolvedValue('/notes') } as any;
+    window.yanoteAPI = { getAppConfig: vi.fn(() => config.promise), saveAppConfig: vi.fn().mockResolvedValue({}), getNotesPath: vi.fn().mockResolvedValue('/notes') } as any;
     render(<App />);
     expect(screen.getByRole('status', { name: 'Restaurando sesión' })).toBeInTheDocument();
     expect(screen.queryByTestId('note')).not.toBeInTheDocument();
@@ -32,7 +32,7 @@ describe('Initial content skeletons', () => {
 
   it('does not expose editable default settings during initial loading and preserves them on refresh', async () => {
     const config = deferred<any>();
-    window.electronAPI = { getAppConfig: vi.fn(() => config.promise) } as any;
+    window.yanoteAPI = { getAppConfig: vi.fn(() => config.promise) } as any;
     const { rerender } = render(<SettingsModal {...settingsProps} />);
     expect(screen.getByRole('status', { name: 'Cargando ajustes' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('Initial content skeletons', () => {
     expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
     rerender(<SettingsModal {...settingsProps} isOpen={false} />);
     const refresh = deferred<any>();
-    vi.mocked(window.electronAPI!.getAppConfig).mockReturnValue(refresh.promise);
+    vi.mocked(window.yanoteAPI!.getAppConfig).mockReturnValue(refresh.promise);
     rerender(<SettingsModal {...settingsProps} />);
     expect(screen.queryByRole('status', { name: 'Cargando ajustes' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('checkbox')[0]).toBeChecked();
@@ -52,7 +52,7 @@ describe('Initial content skeletons', () => {
 
   it.each([true, false])('preserves the current note while opening a file, including cancellation (opened=%s)', async (opened) => {
     const picker = deferred<any>();
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({ openTabs: [{ kind: 'scratch', title: 'current.md', content: 'current text' }] }),
       saveAppConfig: vi.fn().mockResolvedValue({}), getNotesPath: vi.fn().mockResolvedValue('/notes'),
       openMarkdownFile: vi.fn(() => picker.promise),
@@ -68,7 +68,7 @@ describe('Initial content skeletons', () => {
   });
 
   it('ends the settings skeleton on error and prevents saving unloaded defaults', async () => {
-    window.electronAPI = { getAppConfig: vi.fn().mockRejectedValue(new Error('offline')) } as any;
+    window.yanoteAPI = { getAppConfig: vi.fn().mockRejectedValue(new Error('offline')) } as any;
     render(<SettingsModal {...settingsProps} />);
     expect(await screen.findByText(/No se pudieron cargar los ajustes/)).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Cargando ajustes' })).not.toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('Initial content skeletons', () => {
   it('loads account rows and their authentication status independently, settling errors', async () => {
     const list = deferred<any>();
     const status = deferred<any>();
-    window.electronAPI = { claudeAccounts: { list: vi.fn(() => list.promise), status: vi.fn(() => status.promise) } } as any;
+    window.yanoteAPI = { claudeAccounts: { list: vi.fn(() => list.promise), status: vi.fn(() => status.promise) } } as any;
     render(<ClaudeAccountMenu currentId="default" onClose={vi.fn()} onSwitch={vi.fn()} onLogin={vi.fn()} />);
     expect(screen.getByRole('status', { name: 'Cargando cuentas de Claude' })).toBeInTheDocument();
     await act(async () => list.resolve({ accounts: [{ id: 'work', name: 'Trabajo' }] }));
@@ -90,7 +90,7 @@ describe('Initial content skeletons', () => {
 
   it('shows a history skeleton until the transcript arrives, even if the process already started', async () => {
     const history = deferred<any>();
-    window.electronAPI = { claudeStart: vi.fn().mockResolvedValue({ success: true }), claudeStop: vi.fn(), claudeHistory: vi.fn(() => history.promise) } as any;
+    window.yanoteAPI = { claudeStart: vi.fn().mockResolvedValue({ success: true }), claudeStop: vi.fn(), claudeHistory: vi.fn(() => history.promise) } as any;
     render(<ClaudeChatView tabId="chat" resumeSessionId="old" isActive />);
     await act(async () => {});
     expect(screen.getByRole('status', { name: 'Cargando historial del chat' })).toBeInTheDocument();

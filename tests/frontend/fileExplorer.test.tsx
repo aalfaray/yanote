@@ -49,7 +49,7 @@ describe('agent activity', () => {
 describe('FileExplorer', () => {
   afterEach(() => {
     reportAgent('chat-1', null);
-    delete (window as any).electronAPI;
+    delete (window as any).yanoteAPI;
   });
 
   const setup = (root: string | undefined = 'C:\\proj') => {
@@ -78,7 +78,7 @@ describe('FileExplorer', () => {
       treeSelectFolder: vi.fn(async (): Promise<string | null> => 'D:\\work'),
       selectFolder: vi.fn(),
     };
-    (window as any).electronAPI = api;
+    (window as any).yanoteAPI = api;
     const props = {
       root,
       followsActiveTab: true,

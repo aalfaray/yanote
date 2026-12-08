@@ -2,7 +2,7 @@ import { t, useLanguage } from '../lib/i18n';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, LogIn, LogOut, Plus, Trash2, UserRound, X, RefreshCw } from 'lucide-react';
 import { logError } from '../lib/logger';
-import type { ClaudeAccount, ClaudeAccountStatus, ClaudeUsage } from '../types/electron';
+import type { ClaudeAccount, ClaudeAccountStatus, ClaudeUsage } from '../types/desktop';
 import { LoadingSkeleton } from './ui/Skeleton';
 import { UsageWindowMeter } from './ClaudeUsageMeter';
 import { describeWindow } from '../lib/claudeUsage';
@@ -38,7 +38,7 @@ interface ClaudeAccountMenuProps {
 
 export const ClaudeAccountMenu: React.FC<ClaudeAccountMenuProps> = ({ currentId, onClose, onSwitch, onLogin }) => {
   useLanguage();
-  const api = window.electronAPI?.claudeAccounts;
+  const api = window.yanoteAPI?.claudeAccounts;
   const [accounts, setAccounts] = useState<ClaudeAccount[]>([]);
   const [statuses, setStatuses] = useState<Record<string, ClaudeAccountStatus>>({});
   const [adding, setAdding] = useState(false);

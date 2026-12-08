@@ -12,7 +12,7 @@ describe('logger', () => {
   let send: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     send = vi.fn().mockResolvedValue(true);
-    window.electronAPI = { log: send } as any;
+    window.yanoteAPI = { log: send } as any;
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -26,7 +26,7 @@ describe('logger', () => {
   });
 
   it('never throws, even when the bridge or the context are broken', () => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       log: () => {
         throw new Error('bridge down');
       },
@@ -113,7 +113,7 @@ describe('useAppContextMenu', () => {
   };
 
   it('opens on a selection in a chat and runs "Guardar idea" / "Fijar en este chat"', () => {
-    window.electronAPI = { editCommand: vi.fn().mockResolvedValue(true) } as any;
+    window.yanoteAPI = { editCommand: vi.fn().mockResolvedValue(true) } as any;
     const handlers = { sendToChat: vi.fn(), saveIdea: vi.fn(), pin: vi.fn() };
     render(<Harness {...handlers} />);
     vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'una idea' } as any);
@@ -126,7 +126,7 @@ describe('useAppContextMenu', () => {
     expect(handlers.pin).toHaveBeenCalledWith('una idea', 'c1');
     act(() => void fireEvent.contextMenu(p));
     fireEvent.click(screen.getByText('Copiar'));
-    expect(window.electronAPI!.editCommand).toHaveBeenCalledWith('copy');
+    expect(window.yanoteAPI!.editCommand).toHaveBeenCalledWith('copy');
     vi.restoreAllMocks();
   });
 });
@@ -134,7 +134,7 @@ describe('useAppContextMenu', () => {
 describe('clipboard, paths and chat prefs (log instead of failing silently)', () => {
   it('copyText reports success and logs a refused write', async () => {
     const send = vi.fn().mockResolvedValue(true);
-    window.electronAPI = { log: send } as any;
+    window.yanoteAPI = { log: send } as any;
     vi.spyOn(console, 'error').mockImplementation(() => {});
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
     expect(await copyText('hola', 'test.copy')).toBe(true);

@@ -17,7 +17,7 @@ describe('Codex chat integration', () => {
       onCodexEvent: vi.fn((cb: any) => { emit = cb; return () => {}; }),
       claudeStart: vi.fn(), agyStart: vi.fn(),
     };
-    window.electronAPI = api;
+    window.yanoteAPI = api;
   });
 
   it('opens Codex from the new-tab menu and preserves the provider across restarts', () => {
@@ -33,7 +33,7 @@ describe('Codex chat integration', () => {
   it('sends through Codex only, changes its sandbox and stops an active turn', async () => {
     render(<ClaudeChatView tabId="c" provider="codex" isActive />);
     await waitFor(() => expect(screen.getByLabelText('Enviar')).toBeDisabled());
-    expect(api.codexStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'c', permissionMode: 'read-only' }));
+    expect(api.codexStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'c', permissionMode: 'danger-full-access' }));
     act(() => emit({ id: 'c', type: 'capabilities', commands: [], models: [], modes: [{ id: 'read-only', name: 'Solo lectura' }, { id: 'workspace-write', name: 'Editar carpeta' }] }));
     fireEvent.change(screen.getByLabelText('Modo de permisos'), { target: { value: 'workspace-write' } });
     expect(api.codexSetPermissionMode).toHaveBeenCalledWith('c', 'workspace-write');

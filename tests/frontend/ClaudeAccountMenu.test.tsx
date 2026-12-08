@@ -18,7 +18,7 @@ describe('ClaudeAccountMenu', () => {
       add: vi.fn(async (name: string) => ({ id: 'acc-c', name, configDir: 'C:\\d\\acc-c', isDefault: false })),
       remove: vi.fn(async () => true),
     };
-    window.electronAPI = { claudeAccounts: api } as any;
+    window.yanoteAPI = { claudeAccounts: api } as any;
   });
 
   const renderMenu = (currentId = 'default') => {

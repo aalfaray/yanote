@@ -1,7 +1,7 @@
 import { t, useLanguage } from '../lib/i18n';
 import React, { useState } from 'react';
 import { Pin, ChevronDown, ChevronRight, Copy, Check, X } from 'lucide-react';
-import type { ChatPin } from '../types/electron';
+import type { ChatPin } from '../types/desktop';
 
 /**
  * Paragraphs pinned on top of a chat. Collapsible so it never eats the transcript on a small

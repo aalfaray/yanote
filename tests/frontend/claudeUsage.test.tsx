@@ -80,7 +80,7 @@ describe('useClaudeUsage', () => {
     vi.useFakeTimers();
     listener = null;
     let n = 10;
-    window.electronAPI = {
+    window.yanoteAPI = {
       claudeUsage: vi.fn(async () => ({ success: true, available: true, fiveHour: { percent: n++, resetsAt: null }, weekly: null })),
       onClaudeEvent: vi.fn((cb: any) => {
         listener = cb;
@@ -97,13 +97,13 @@ describe('useClaudeUsage', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    expect(window.electronAPI!.claudeUsage).not.toHaveBeenCalled();
+    expect(window.yanoteAPI!.claudeUsage).not.toHaveBeenCalled();
 
     rerender(<Probe ids={['claude-1']} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    expect(window.electronAPI!.claudeUsage).toHaveBeenCalledWith('claude-1');
+    expect(window.yanoteAPI!.claudeUsage).toHaveBeenCalledWith('claude-1');
     expect(screen.getByTestId('probe')).toHaveTextContent('10');
 
     await act(async () => {
@@ -122,7 +122,7 @@ describe('useClaudeUsage', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    (window.electronAPI!.claudeUsage as any).mockResolvedValueOnce({ success: false, error: 'timeout' });
+    (window.yanoteAPI!.claudeUsage as any).mockResolvedValueOnce({ success: false, error: 'timeout' });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2 * 60 * 1000 + 10);
     });

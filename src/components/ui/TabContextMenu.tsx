@@ -7,7 +7,7 @@ import {
   PinOff,
   X,
 } from 'lucide-react';
-import type { TabItem } from '../../types/electron';
+import type { TabItem } from '../../types/desktop';
 
 export interface TabContextMenuProps {
   isOpen: boolean;

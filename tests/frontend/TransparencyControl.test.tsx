@@ -3,8 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TransparencyControl } from '../../src/components/TransparencyControl';
 
-const { clampOpacity, loadConfig } = require('../../electron/services/configService.cjs');
-
 function setup(opacity = 1) {
   const onChange = vi.fn();
   render(
@@ -55,15 +53,4 @@ describe('Frontend: TransparencyControl', () => {
   });
 });
 
-describe('Backend: opacity config', () => {
-  it('clamps opacity to [0.3, 1] and defaults invalid values to 1', () => {
-    expect(clampOpacity(0.55)).toBe(0.55);
-    expect(clampOpacity(0)).toBe(0.3);
-    expect(clampOpacity(5)).toBe(1);
-    expect(clampOpacity('abc')).toBe(1);
-  });
-
-  it('defaults to fully opaque when no config exists', () => {
-    expect(loadConfig('/does/not/exist.json', '/notes').opacity).toBe(1);
-  });
-});
+// The backend's clamping and defaults are tested in Go (internal/config/config_test.go)

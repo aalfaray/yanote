@@ -4,7 +4,7 @@ import { Shield, Save, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Select } from './ui/Select';
-import type { AppConfig } from '../types/electron';
+import type { AppConfig } from '../types/desktop';
 import { logError } from '../lib/logger';
 import { LoadingSkeleton } from './ui/Skeleton';
 import { MobileRemoteSection } from './MobileRemoteSection';
@@ -41,7 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (!isOpen) return;
     let cancelled = false;
     setAboutLoading(true);
-    void Promise.allSettled([window.electronAPI?.getAppVersion?.(), window.electronAPI?.getUpdateMode?.()]).then(([v, mode]) => {
+    void Promise.allSettled([window.yanoteAPI?.getAppVersion?.(), window.yanoteAPI?.getUpdateMode?.()]).then(([v, mode]) => {
       if (cancelled) return;
       if (v.status === 'fulfilled' && v.value) setVersion(v.value);
       if (mode.status === 'fulfilled' && mode.value) setUpdateMode(mode.value);
@@ -54,7 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setChecking(true);
     try {
       // The answer shows up as the update dialog or a toast (UpdateNotice)
-      await window.electronAPI?.checkForUpdates?.();
+      await window.yanoteAPI?.checkForUpdates?.();
     } finally {
       setChecking(false);
     }
@@ -65,8 +65,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     let cancelled = false;
     setConfigLoading(true);
     setStatusMessage(null);
-    if (window.electronAPI) {
-      void window.electronAPI.getAppConfig().then((cfg) => {
+    if (window.yanoteAPI) {
+      void window.yanoteAPI.getAppConfig().then((cfg) => {
         if (cancelled) return;
         setIsDarkMode(Boolean(cfg.darkMode));
         setNotifyClaude(cfg.notifyClaude !== false);
@@ -84,7 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [isOpen]);
 
   const handleSaveSettings = async () => {
-    if (!window.electronAPI || !configLoaded || configLoading || saving) return;
+    if (!window.yanoteAPI || !configLoaded || configLoading || saving) return;
     setSaving(true);
     setStatusMessage(null);
     try {
@@ -100,7 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         document.documentElement.classList.remove('dark');
       }
 
-      await window.electronAPI.saveAppConfig(updated);
+      await window.yanoteAPI.saveAppConfig(updated);
       configureLanguage(languagePreference);
 
       onConfigChanged();

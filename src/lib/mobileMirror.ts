@@ -1,5 +1,5 @@
 import { topLevelItems, toolSummary, type ChatItem } from './claudeChat';
-import type { MobileAction, MobileChatItem, MobileChatSnapshot, MobileChatTab, MobileOpenNote } from '../types/electron';
+import type { MobileAction, MobileChatItem, MobileChatSnapshot, MobileChatTab, MobileOpenNote } from '../types/desktop';
 
 /**
  * The phone side of each chat tab (Orca Mobile): every chat view publishes a trimmed copy
@@ -74,7 +74,7 @@ export function registerMobileChat(tabId: string, h: MobileChatHandlers): () => 
  * `snapshot` is only built when it is actually sent.
  */
 export function publishMobileChat(tabId: string, snapshot: () => MobileChatSnapshot): void {
-  const api = window.electronAPI;
+  const api = window.yanoteAPI;
   if (!api?.mobilePublishChat) return;
   latest.set(tabId, snapshot);
   if (timers.has(tabId)) return;
@@ -94,7 +94,7 @@ export function publishMobileTabs(tabs: MobileChatTab[]): void {
   const key = JSON.stringify(tabs);
   if (key === lastTabs) return;
   lastTabs = key;
-  window.electronAPI?.mobilePublishTabs?.(tabs);
+  window.yanoteAPI?.mobilePublishTabs?.(tabs);
 }
 
 let lastNotes = '';
@@ -104,7 +104,7 @@ export function publishMobileNotes(notes: MobileOpenNote[]): void {
   const key = JSON.stringify(notes);
   if (key === lastNotes) return;
   lastNotes = key;
-  window.electronAPI?.mobilePublishNotes?.(notes);
+  window.yanoteAPI?.mobilePublishNotes?.(notes);
 }
 
 /**
@@ -112,7 +112,7 @@ export function publishMobileNotes(notes: MobileOpenNote[]): void {
  * `onNoteSaved` puts a note saved from the phone into its open tab.
  */
 export function installMobileActions(onNoteSaved?: (path: string, content: string) => void): () => void {
-  const api = window.electronAPI;
+  const api = window.yanoteAPI;
   if (!api?.onMobileAction) return () => {};
   return api.onMobileAction(async (action: MobileAction) => {
     const reply = (result: { success: boolean; error?: string }) => api.mobileActionResult?.(action.reqId, result);

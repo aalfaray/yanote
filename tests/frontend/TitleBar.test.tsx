@@ -5,7 +5,7 @@ import { TitleBar } from '../../src/components/TitleBar';
 
 describe('Frontend: TitleBar (20% Happy / 80% Destructive)', () => {
   beforeEach(() => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       minimize: vi.fn(),
       maximize: vi.fn(),
       close: vi.fn(),
@@ -44,7 +44,7 @@ describe('Frontend: TitleBar (20% Happy / 80% Destructive)', () => {
   });
 
   // --- 80% DESTRUCTIVE / CHAOS / ADVERSARIAL TESTS ---
-  it('[CHAOS 2/7] calls window controls (minimize, maximize, close) on electronAPI', () => {
+  it('[CHAOS 2/7] calls window controls (minimize, maximize, close) on yanoteAPI', () => {
     render(
       <TitleBar
         onOpenSettings={vi.fn()}
@@ -53,17 +53,17 @@ describe('Frontend: TitleBar (20% Happy / 80% Destructive)', () => {
     );
 
     fireEvent.click(screen.getByTitle('Minimizar'));
-    expect(window.electronAPI?.minimize).toHaveBeenCalled();
+    expect(window.yanoteAPI?.minimize).toHaveBeenCalled();
 
     fireEvent.click(screen.getByTitle('Maximizar / Restaurar'));
-    expect(window.electronAPI?.maximize).toHaveBeenCalled();
+    expect(window.yanoteAPI?.maximize).toHaveBeenCalled();
 
     fireEvent.click(screen.getByTitle('Cerrar'));
-    expect(window.electronAPI?.close).toHaveBeenCalled();
+    expect(window.yanoteAPI?.close).toHaveBeenCalled();
   });
 
-  it('[CHAOS 3/7] handles window controls gracefully even if window.electronAPI is undefined (browser mode)', () => {
-    window.electronAPI = undefined;
+  it('[CHAOS 3/7] handles window controls gracefully even if window.yanoteAPI is undefined (browser mode)', () => {
+    window.yanoteAPI = undefined;
 
     render(
       <TitleBar

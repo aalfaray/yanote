@@ -35,7 +35,7 @@ describe('App: Windows notifications for Claude chats', () => {
   let emit: (e: any) => void = () => {};
   let focusTab: (id: string) => void = () => {};
   const setup = (config: object = {}) => {
-    window.electronAPI = {
+    window.yanoteAPI = {
       getAppConfig: vi.fn().mockResolvedValue({ notesPath: '/n', welcomeSeen: true, ...config }),
       saveAppConfig: vi.fn().mockResolvedValue({}),
       getNotesPath: vi.fn().mockResolvedValue('/n'),
@@ -56,7 +56,7 @@ describe('App: Windows notifications for Claude chats', () => {
 
   const openChat = async () => {
     render(<App />);
-    await waitFor(() => expect(window.electronAPI!.getAppConfig).toHaveBeenCalled());
+    await waitFor(() => expect(window.yanoteAPI!.getAppConfig).toHaveBeenCalled());
     act(() => screen.getByTitle(/Elegir tipo de pestaña nueva/).click());
     act(() => screen.getByRole('menuitem', { name: /Chat con Claude/ }).click());
     const chat = await screen.findByTestId(/^chat-claude-/);
@@ -68,13 +68,13 @@ describe('App: Windows notifications for Claude chats', () => {
     const id = await openChat();
     act(() => emit({ id, type: 'message', message: { type: 'result', subtype: 'success', result: 'Hecho' } }));
     // the chat is the active tab: the main process skips it if the window has focus
-    expect(window.electronAPI!.notify).toHaveBeenLastCalledWith({ title: 'Claude: tarea terminada ✅', body: 'Hecho', tabId: id, skipIfFocused: true });
+    expect(window.yanoteAPI!.notify).toHaveBeenLastCalledWith({ title: 'Claude: tarea terminada ✅', body: 'Hecho', tabId: id, skipIfFocused: true });
 
     // on another tab it always notifies; the notification click brings the chat back
     act(() => screen.getByTitle(/Nueva nota Markdown/).click());
     expect(screen.getByTestId('editor')).toBeInTheDocument();
     act(() => emit({ id, type: 'permission', requestId: 'p', toolName: 'Bash', input: {}, canAlwaysAllow: false }));
-    expect(window.electronAPI!.notify).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: id, skipIfFocused: false }));
+    expect(window.yanoteAPI!.notify).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: id, skipIfFocused: false }));
     act(() => focusTab(id));
     expect(screen.getByTestId(`chat-${id}`)).toBeInTheDocument();
   });
@@ -82,8 +82,8 @@ describe('App: Windows notifications for Claude chats', () => {
   it('respects the setting', async () => {
     setup({ notifyClaude: false });
     const id = await openChat();
-    await waitFor(() => expect(window.electronAPI!.getAppConfig).toHaveBeenCalled());
+    await waitFor(() => expect(window.yanoteAPI!.getAppConfig).toHaveBeenCalled());
     act(() => emit({ id, type: 'permission', requestId: 'p', toolName: 'Bash', input: {}, canAlwaysAllow: false }));
-    expect(window.electronAPI!.notify).not.toHaveBeenCalled();
+    expect(window.yanoteAPI!.notify).not.toHaveBeenCalled();
   });
 });

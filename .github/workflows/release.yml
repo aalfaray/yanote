@@ -31,14 +31,24 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Wails CLI builds the exe (icon, version resource); NSIS builds the per-user installer
+      - name: Install Wails and NSIS
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+          command -v makensis || choco install nsis -y --no-progress
+
       - run: npm ci
       - run: npm test
-      - run: npm run build
 
-      # Build only: electron-builder uploading nsis + portable in parallel races and can
-      # create two releases for the same tag, leaving the download links broken.
+      # Frontend + Go exe + yanote-Setup (no admin, bundles Codex) + yanote-Portable + latest.yml.
+      # latest.yml keeps the Electron 1.x feed format, so installed 1.x copies update into this one.
       - name: Build installer + portable
-        run: npx electron-builder --win nsis portable --publish never
+        run: npm run package
 
       # One release, created once, with every file. The annotated tag message becomes the
       # release notes shown in the app's update dialog. Read through the API:

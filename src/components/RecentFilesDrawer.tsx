@@ -6,7 +6,7 @@ import { Button } from './ui/Button';
 import { parentDir } from '../lib/paths';
 import { formatOpenedAgo } from '../lib/recentFiles';
 import { foldChar } from '../lib/domSearch';
-import type { RecentFile } from '../types/electron';
+import type { RecentFile } from '../types/desktop';
 import { LoadingSkeleton } from './ui/Skeleton';
 
 interface RecentFilesDrawerProps {
